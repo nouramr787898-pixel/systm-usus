@@ -137,9 +137,12 @@ const taskStatuses = {assigned:'مكلّف بها', submitted:'بانتظار ا
 
 async function workTasksPage() {
     const own = me.role === 'employee';
-    const available = employees.filter(e => !e.archived && (own || e.id !== me.employee_id));
+    const available = me.role==='manager' ? await api('/work-tasks?scope=review') :
+        employees.filter(e => !e.archived && (own || e.id !== me.employee_id));
+    if (view !== 'work_tasks') return;
     const id = own ? me.employee_id :
         available.find(e => e.id === selectedTaskEmployee)?.id || available[0]?.id;
+    const delegated=available.find(e=>e.id===id)?.delegated;
     if (!id) { $('#main').innerHTML = '<p class="empty">لا يوجد موظفون متاحون</p>'; return; }
     const url = '/work-tasks?employee_id=' + id;
     const rows = await api(url);
@@ -149,7 +152,7 @@ async function workTasksPage() {
     $('#main').innerHTML = `<div class="page-intro"><h3>المهام اليومية</h3>
         ${own&&checkoutTasksDay?'<button id="showAllTasks" type="button" class="ghost">عرض كل المهام</button>':''}
         ${own ? '' : dropdown('taskEmployee','الموظف',available.map(e => [e.id,e.name]),id) +
-          '<button id="assignTask" class="primary">إضافة مهمة</button>'}</div>
+          (delegated?'<p>اعتماد بالنيابة</p>':'<button id="assignTask" class="primary">إضافة مهمة</button>')}</div>
         <div class="panel">${shown.map(row => {
             const actions = own && ['assigned','rejected'].includes(row.status) ? [['submitted','تم إكمال المهمة']] :
                 !own && row.status === 'submitted' ? [['approved','اعتماد'],['rejected','رفض']] : [];
@@ -166,7 +169,7 @@ async function workTasksPage() {
             selectedTaskEmployee = Number(event.target.value);
             workTasksPage().catch(error => notify(error.message,true));
         };
-        $('#assignTask').onclick = () => openModal('إضافة مهمة', formwrap([
+        if($('#assignTask'))$('#assignTask').onclick = () => openModal('إضافة مهمة', formwrap([
             field('title','وصف المهمة','text','','required maxlength="500"'),
             field('day','تاريخ المهمة','date','','required')
         ]), values => api(url,{action:'assign',...values}));

@@ -1,3 +1,4 @@
+import operations
 """Employee insurance, performance, task approvals and attendance reminders."""
 from contextlib import closing
 import datetime as dt
@@ -179,9 +180,19 @@ def handle(h,c,u,path,method,core):
     data = h.input() if method == 'POST' else {}
     if method == 'POST':
         c.execute('BEGIN IMMEDIATE')
-    eid = int(data.get('employee_id') or qs.get('employee_id',[u['employee_id'] or 0])[0])
-    e = core.user_allowed_emp(c,u,eid)
     role = u['role']
+    day = core.TODAY().isoformat()
+    if path=='/api/work-tasks' and qs.get('scope')==['review'] and method=='GET' and role=='manager':
+        managers=operations.supervisor_ids(c,u,day)
+        query='SELECT id,name,manager_id FROM employees WHERE archived=0 AND company_id=? AND id!=? AND manager_id IN ('+','.join('?' for _ in managers)+') ORDER BY name'
+        h.write([{**dict(row),'delegated':row['manager_id']!=u['employee_id']} for row in c.execute(query,(u['company_id'],u['employee_id'],*managers))])
+        return True
+    eid = int(data.get('employee_id') or qs.get('employee_id',[u['employee_id'] or 0])[0])
+    e = c.execute('SELECT * FROM employees WHERE id=? AND archived=0',(eid,)).fetchone()
+    delegated = (path=='/api/work-tasks' and e and e['manager_id']!=u['employee_id']
+                 and operations.acts_for(c,u,e,day) and (method=='GET' or data.get('action') in ('approved','rejected')))
+    if not delegated:
+        e = core.user_allowed_emp(c,u,eid)
     if path == '/api/attendance-state' and method == 'GET':
         h.write(attendance_state(c,e,core))
         return True
@@ -246,7 +257,9 @@ def handle(h,c,u,path,method,core):
                 if not checked_out:
                     send_notice(c,[r[0] for r in c.execute('SELECT id FROM users WHERE employee_id=?',(eid,))],
                                 'اعتمدت كل مهام اليوم. تقدر تسجل الانصراف الآن.',core)
-        core.record(c,u,'task_'+action,'employee',eid)
+        core.record(c,u,'task_'+action,'employee',eid,
+                    f'acting_for_employee_id={e["manager_id"]}' if delegated else '')
         c.commit()
-    h.write([dict(row) for row in c.execute('SELECT * FROM work_tasks WHERE employee_id=? ORDER BY day DESC,id DESC',(eid,))])
+    query='SELECT * FROM work_tasks WHERE employee_id=?'+(" AND status='submitted'" if delegated else '')
+    h.write([dict(row) for row in c.execute(query+' ORDER BY day DESC,id DESC',(eid,))])
     return True

@@ -18,7 +18,8 @@ import production_db
 import server
 
 CLEAR_TABLES=(
-    'applications','vacancies','whatsapp_outbox',
+    'custody_files','custody_events','custody_assets','approval_delegates','payroll_closures',
+    'residency_dates','operation_events','applications','vacancies','whatsapp_outbox',
     'request_attachments','request_decisions','request_comments','employee_files',
     'email_outbox','notifications','settlements','absences','overtime_reviews',
     'employee_insurance','employee_evaluations','work_tasks',

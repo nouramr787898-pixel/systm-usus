@@ -377,3 +377,11 @@ html[dir="ltr"] .assistant-prompt-arrow { transform: scaleX(-1); }
 #assistantSources:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 #assistantSources a { display: inline-block; text-decoration: none; overflow-wrap: anywhere; }
 @media (max-width: 620px) { .dashboard-action-columns { grid-template-columns: 1fr; } }
+
+.operations-tabs { margin-bottom: 1rem; }
+#payrollFilter { align-items: end; margin-block-end: 1rem; }
+#payrollFilter label { margin: 0; }
+#payrollFilter select, #payrollFilter input { margin-bottom: 0; }
+#payrollClose input { min-width: 100px; margin: 0; }
+#payrollClose > button { margin-top: 1rem; }
+#operationBody tr:focus { outline: 2px solid var(--brand-primary); outline-offset: -2px; }

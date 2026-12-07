@@ -1,6 +1,7 @@
 """Usus Almassar - local functional prototype. Run: python server.py"""
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
+import operations
 import hr, sys, calendar, gps_location, portal_features, workforce
 import sqlite3, json, os, hashlib, hmac, secrets, datetime, csv, io, threading, re, time, ssl, smtplib, urllib.request, urllib.parse, urllib.error, base64, html, math
 from email.message import EmailMessage
@@ -115,6 +116,7 @@ def init(seeder=None,allow_create=False):
  hr.migrate(c)
  portal_features.migrate(c)
  workforce.migrate(c)
+ operations.migrate(c)
  portal_features.purge_expired(c,TODAY().isoformat())
  c.commit();c.close()
 
@@ -203,10 +205,24 @@ def validate_attachments(items):
  return result
 
 
-def request_access(c,u,r):
+def delegated_request(c,u,r):
+ if u['role']!='manager' or r['company_id']!=u['company_id'] or r['type'] in ('hr_contact','investigation','delegation') or r['status'] not in ('new','review'):
+  return None
+ employee=c.execute("""SELECT e.*,co.approval_mode FROM employees e JOIN companies co ON co.id=e.company_id
+  WHERE e.id=? AND e.company_id=? AND e.archived=0 AND co.archived=0 AND co.approval_mode!='admin_only'""",
+  (r['employee_id'],r['company_id'])).fetchone()
+ if employee and employee['manager_id']!=u['employee_id'] and operations.acts_for(c,u,employee,TODAY().isoformat()):
+  if employee['approval_mode']=='supervisor_then_admin' and c.execute("SELECT 1 FROM request_decisions WHERE request_id=? AND status='manager_approved'",(r['id'],)).fetchone():return None
+  return employee
+ return None
+
+
+def request_access(c,u,r,allow_review=False):
  if u['role']=='manager' and r['company_id']!=u['company_id']:fail('غير مصرح لك بالوصول',403)
- user_allowed_emp(c,u,r['employee_id'])
+ delegate=delegated_request(c,u,r) if allow_review else None
+ employee=delegate if delegate is not None else user_allowed_emp(c,u,r['employee_id'])
  if r['type']=='hr_contact' and u['role']!='admin' and r['employee_id']!=u['employee_id']:fail('مراسلات الموارد البشرية خاصة بالموظف والإدارة',403)
+ return employee
 
 class AuthevoServiceError(Exception):
  def __init__(self,code,status=None):
@@ -382,12 +398,12 @@ def dashboard_actions(c,u,employees,requests):
  if u['role'] not in ('admin','manager'):return {'requests':[],'tasks':[]}
  staff={e['id']:e for e in employees if e['id']!=u['employee_id']}
  stage_approvals={}
- for row in c.execute("""SELECT d.request_id, actor.employee_id FROM request_decisions d
+ for row in c.execute("""SELECT d.request_id, COALESCE(d.acting_for_employee_id,actor.employee_id) employee_id FROM request_decisions d
   JOIN users actor ON actor.id=d.user_id WHERE d.status='manager_approved'"""):
   stage_approvals.setdefault(row['request_id'],set()).add(row['employee_id'])
  actionable=[]
  for row in requests:
-  employee=staff.get(row['employee_id'])
+  employee=staff.get(row['employee_id']) or (delegated_request(c,u,row) if row.get('delegated_review') else None)
   if not employee or row['status'] not in ('new','review') or row['type']=='delegation':continue
   if u['role']=='manager' and (row['type'] in ('investigation','hr_contact') or row['approval_mode']=='admin_only'):continue
   if row['approval_mode']=='supervisor_then_admin' and employee['manager_id'] and row['type'] not in ('investigation','hr_contact'):
@@ -396,33 +412,41 @@ def dashboard_actions(c,u,employees,requests):
    if u['role']=='admin' and employee['manager_id'] not in approved:continue
   actionable.append({key:row[key] for key in ('id','type','employee_name','company_name')})
  tasks=[]
- query="""SELECT task.id,task.employee_id,task.title,task.day FROM work_tasks task
+ query="""SELECT task.id,task.employee_id,task.title,task.day,e.name employee_name,co.name company_name FROM work_tasks task
   JOIN employees e ON e.id=task.employee_id JOIN companies co ON co.id=e.company_id
   WHERE task.status='submitted' AND e.archived=0 AND co.archived=0"""
  parameters=[]
  if u['role']=='manager':
-  query+=' AND e.company_id=? AND e.manager_id=?'
-  parameters=[u['company_id'],u['employee_id']]
+  supervisors=operations.supervisor_ids(c,u,TODAY().isoformat())
+  query+=' AND e.company_id=? AND e.manager_id IN ('+','.join('?' for _ in supervisors)+') AND e.id!=?'
+  parameters=[u['company_id'],*supervisors,u['employee_id']]
  for row in c.execute(query+' ORDER BY task.day,task.id',parameters):
-  employee=staff.get(row['employee_id'])
-  if employee:tasks.append({**dict(row),'employee_name':employee['name'],'company_name':employee['company_name']})
+  if u['role']=='manager' or row['employee_id'] in staff:tasks.append(dict(row))
  return {'requests':actionable,'tasks':tasks}
 
 
-def visible_requests(c,u):
+def visible_requests(c,u,include_delegated=False):
  q='''SELECT r.*,e.name employee_name,e.employee_no,c.name company_name,c.approval_mode FROM requests r JOIN employees e ON e.id=r.employee_id JOIN companies c ON c.id=r.company_id WHERE 1=1''';p=[]
  if u['role']=='employee':q+=' AND r.employee_id=?';p=[u['employee_id']]
- elif u['role']=='manager':q+=' AND r.company_id=? AND (e.manager_id=? OR r.employee_id=?)';p=[u['company_id'],u['employee_id'],u['employee_id']]
+ elif u['role']=='manager':
+  grants=operations.supervisor_ids(c,u,TODAY().isoformat())-{u['employee_id']} if include_delegated else set()
+  q+=' AND r.company_id=? AND e.company_id=r.company_id AND (e.manager_id=? OR r.employee_id=?'
+  p=[u['company_id'],u['employee_id'],u['employee_id']]
+  if grants:
+   q+=" OR (e.manager_id IN ("+','.join('?' for _ in grants)+") AND r.employee_id!=? AND r.status IN ('new','review') AND r.type NOT IN ('hr_contact','investigation','delegation') AND c.approval_mode!='admin_only' AND e.archived=0 AND c.archived=0 AND (c.approval_mode!='supervisor_then_admin' OR NOT EXISTS(SELECT 1 FROM request_decisions d WHERE d.request_id=r.id AND d.status='manager_approved')))"
+   p.extend([*grants,u['employee_id']])
+  q+=')'
  if u['role']!='admin':q+=" AND (r.type!='hr_contact' OR r.employee_id=?)";p.append(u['employee_id'])
  q+=' ORDER BY r.id DESC'
  rows=[dict(x) for x in c.execute(q,p)]
  for row in rows:
   row['details']=json.loads(row['details'])
+  row['delegated_review']=bool(include_delegated and delegated_request(c,u,row))
   creator=c.execute('SELECT username,display_name FROM users WHERE id=?',(row['created_by'],)).fetchone()
   row['creator_name']=creator['display_name'] or creator['username'] if creator else 'حساب سابق'
   row['comments']=[dict(x) for x in c.execute('SELECT username,message,created_at FROM request_comments WHERE request_id=? ORDER BY id',(row['id'],))]
   row['attachments']=[dict(x) for x in c.execute('SELECT id,name,mime,length(content) size FROM request_attachments WHERE request_id=?',(row['id'],))]
-  row['decisions']=[dict(x) for x in c.execute('SELECT user_id,username,status,note,decided_at FROM request_decisions WHERE request_id=? ORDER BY id',(row['id'],))]
+  row['decisions']=[dict(x) for x in c.execute('SELECT user_id,username,status,note,decided_at,acting_for_employee_id FROM request_decisions WHERE request_id=? ORDER BY id',(row['id'],))]
  return rows
 
 class Handler(BaseHTTPRequestHandler):
@@ -479,6 +503,7 @@ class Handler(BaseHTTPRequestHandler):
   if method=='GET' and path in ('/hr-ui.js','/workforce-ui.js'):return self.write((BASE/path[1:]).read_bytes(),ctype='text/javascript')
   if method=='GET' and path=='/manifest.webmanifest':
    return self.write((BASE/'manifest.webmanifest').read_bytes(),ctype='application/manifest+json')
+  if method=='GET' and path=='/operations-ui.js':return self.write((BASE/'operations-ui.js').read_bytes(),ctype='text/javascript')
   if method=='GET' and path=='/sign-in.js':
    return self.write((BASE/'sign-in.js').read_bytes(),ctype='text/javascript')
   if method=='GET' and path=='/app.js':return self.write((BASE/'app.js').read_bytes(),ctype='text/javascript')
@@ -616,6 +641,7 @@ class Handler(BaseHTTPRequestHandler):
       if uid==u['id']:SESSIONS.pop(token,None)
     record(c,u,'password_reset','user',u['id']);c.commit();return self.write({'ok':True})
    u=self.actor(c)
+   if operations.handle(self,c,u,path,method,sys.modules[__name__]):return
    if workforce.handle(self,c,u,path,method,sys.modules[__name__]):return
    if portal_features.handle(self,c,u,path,method,sys.modules[__name__]):return
    if hr.handle(self,c,u,path,method,sys.modules[__name__]):return
@@ -630,7 +656,7 @@ class Handler(BaseHTTPRequestHandler):
      with LOCK:SESSIONS.pop(v.value,None)
     return self.write({'ok':True},headers={'Set-Cookie':'ehkam_session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/'})
    if path=='/api/dashboard' and method=='GET':
-    es=visible_employees(c,u);rr=visible_requests(c,u)
+    es=visible_employees(c,u);rr=visible_requests(c,u,include_delegated=True)
     co=c.execute('SELECT COUNT(*) FROM companies WHERE archived=0').fetchone()[0] if u['role']=='admin' else 1
     return self.write({'companies':co,'employees':len(es),'requests':len(rr),'pending':sum(r['status'] in ('new','review') for r in rr),'recent':rr[:5],'needs_action':dashboard_actions(c,u,es,rr)})
    if path=='/api/companies' and method=='GET':
@@ -734,15 +760,15 @@ class Handler(BaseHTTPRequestHandler):
     attachment=c.execute('SELECT * FROM request_attachments WHERE id=?',(aid,)).fetchone()
     if not attachment:fail('المرفق غير موجود',404)
     r=c.execute('SELECT * FROM requests WHERE id=?',(attachment['request_id'],)).fetchone()
-    request_access(c,u,r)
+    request_access(c,u,r,allow_review=True)
     filename=urllib.parse.quote(attachment['name'],safe='')
     return self.write(attachment['content'],ctype=attachment['mime'],headers={'Content-Disposition':"attachment; filename*=UTF-8''"+filename,'X-Content-Type-Options':'nosniff'})
    if re.fullmatch(r'/api/requests/[0-9]+',path) and method=='GET':
     rid=int(path.rsplit('/',1)[1]);row=c.execute('SELECT * FROM requests WHERE id=?',(rid,)).fetchone()
     if not row:fail('الطلب غير موجود',404)
-    request_access(c,u,row);record(c,u,'view','request',rid);c.commit()
-    return self.write(next(r for r in visible_requests(c,u) if r['id']==rid))
-   if path=='/api/requests' and method=='GET':return self.write(visible_requests(c,u))
+    request_access(c,u,row,allow_review=True);record(c,u,'view','request',rid);c.commit()
+    return self.write(next(r for r in visible_requests(c,u,include_delegated=True) if r['id']==rid))
+   if path=='/api/requests' and method=='GET':return self.write(visible_requests(c,u,include_delegated=True))
    if path=='/api/requests' and method=='POST':
     d=self.input();c.execute('BEGIN IMMEDIATE');eid=int(d.get('employee_id',u['employee_id'] or 0));e=user_allowed_emp(c,u,eid)
     if u['role']=='manager' and d.get('type') not in ('delegation','hr_contact'):fail('المشرف ينشئ الانتداب أو مراسلته الشخصية للموارد البشرية فقط',403)
@@ -797,7 +823,9 @@ class Handler(BaseHTTPRequestHandler):
    if re.fullmatch(r'/api/requests/[0-9]+',path) and method=='POST':
     rid=int(path.rsplit('/',1)[1]);d=self.input();c.execute('BEGIN IMMEDIATE');r=c.execute('SELECT * FROM requests WHERE id=?',(rid,)).fetchone()
     if not r:fail('الطلب غير موجود',404)
-    request_access(c,u,r);e=user_allowed_emp(c,u,r['employee_id']);action=d.get('status')
+    action=d.get('status')
+    e=request_access(c,u,r,allow_review=action in ('review','approved','rejected'))
+    acting_for=e['manager_id'] if u['role']=='manager' and e['manager_id']!=u['employee_id'] else None
     note=str(d.get('note') or '').strip()
     decision_files=validate_attachments(d.get('attachments',[]))
     if r['type']=='investigation' and u['role']!='admin':fail('معالجة التحقيق من اختصاص الإدارة',403)
@@ -807,7 +835,7 @@ class Handler(BaseHTTPRequestHandler):
     if r['status'] not in ('new','review') and not (action=='cancelled' and r['status']=='approved'):fail('لا يمكن تغيير هذه الحالة')
     if action in ('review','approved','rejected','closed'):
      if u['role']=='employee' or u['employee_id']==e['id']:fail('لا يمكن اعتماد طلبك',403)
-     if u['role']=='manager' and e['manager_id']!=u['employee_id']:fail('ليس من موظفيك',403)
+     if u['role']=='manager' and not operations.acts_for(c,u,e,TODAY().isoformat()):fail('ليس من موظفيك',403)
      if r['type']=='delegation' and action=='approved':fail('اختر المراجعة؛ قبول الانتداب من الموظف')
     if action in ('accepted','declined'):
      if r['type']!='delegation' or u['role']!='employee' or u['employee_id']!=r['employee_id']:fail('فقط الموظف المعني ينتدبه المدير',403)
@@ -824,10 +852,10 @@ class Handler(BaseHTTPRequestHandler):
       if u['role']=='manager':
        if c.execute("SELECT 1 FROM request_decisions WHERE request_id=? AND status='manager_approved'",(rid,)).fetchone():fail('تمت موافقة المشرف بالفعل؛ الطلب ينتظر الإدارة')
        decision_status='manager_approved';action='review'
-      elif not c.execute("SELECT 1 FROM request_decisions d JOIN users u ON u.id=d.user_id WHERE d.request_id=? AND d.status='manager_approved' AND u.employee_id=?",(rid,e['manager_id'])).fetchone():fail('ينتظر الطلب موافقة المشرف أولًا')
+      elif not c.execute("SELECT 1 FROM request_decisions d JOIN users u ON u.id=d.user_id WHERE d.request_id=? AND d.status='manager_approved' AND COALESCE(d.acting_for_employee_id,u.employee_id)=?",(rid,e['manager_id'])).fetchone():fail('ينتظر الطلب موافقة المشرف أولًا')
     stamp=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
     c.execute('UPDATE requests SET status=?,decision_note=?,updated_at=? WHERE id=?',(action,note,stamp,rid))
-    c.execute('INSERT INTO request_decisions(request_id,user_id,username,status,note,decided_at) VALUES(?,?,?,?,?,?)',(rid,u['id'],u['username'],decision_status,note,stamp))
+    c.execute('INSERT INTO request_decisions(request_id,user_id,username,status,note,decided_at,acting_for_employee_id) VALUES(?,?,?,?,?,?,?)',(rid,u['id'],u['username'],decision_status,note,stamp,acting_for))
     decision_id=c.execute('SELECT last_insert_rowid()').fetchone()[0]
     if action=='approved' and r['type']=='unpaid_leave':
      detail=json.loads(r['details']);deductions=[]
@@ -953,6 +981,7 @@ if __name__=='__main__':
  import notification_worker
  notification_worker.start_background(conn)
  workforce.start_reminders(sys.modules[__name__])
+ operations.start(sys.modules[__name__])
  port=int(os.environ.get('PORT','8765'))
  print(f'EHKAM working local server: http://127.0.0.1:{port}');# Never print credentials into public hosting logs
  ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()
