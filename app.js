@@ -210,14 +210,153 @@ const uiEnglish={"ملفي الشخصي": "My profile", "المدير": "Adminis
 function translatePage(){} // Implemented by i18n.js after the UI catalog loads.
 const originalRender=render;render=async function(){await originalRender();translatePage()};
 
-async function assistantPage(){
- const availableCompanies=me.role==='admin'?companies.filter(c=>!c.archived):[...new Map(employees.map(e=>[e.company_id,{id:e.company_id,name:e.company_name}])).values()];
- $('#main').innerHTML='<section class="panel"><h3>مساعد اُسس المسار</h3><p>اختر الشركة، ثم اسأل عن موظف بالاسم أو الرقم، أو اطلب ملخص الحضور والطلبات والإجازات. الإجابات من سجلات الشركة المتاحة لحسابك.</p><form id="assistantForm"><div id="assistantCompanyControl"></div><label>سؤالك<textarea id="assistantQuestion" maxlength="2000" required placeholder="هل سارة حضرت النهارده؟"></textarea></label><button class="primary" type="submit">إرسال السؤال</button></form><div id="assistantAnswer" role="status" style="white-space:pre-wrap" data-i18n-ignore></div><div id="assistantChoices"></div></section>';
- $('#assistantCompanyControl').innerHTML=dropdown('assistantCompany','الشركة',availableCompanies.map(c=>[c.id,c.name]));
- let previousQuestion='',contextEmployee=null;
- $('[name=assistantCompany]').onchange=()=>{previousQuestion='';contextEmployee=null;$('#assistantAnswer').textContent='';$('#assistantChoices').innerHTML=''};
- const ask=async employee_id=>{const button=$('#assistantForm button');button.disabled=true;try{const out=await api('/assistant',{question:$('#assistantQuestion').value,company_id:$('[name=assistantCompany]').value,previous_question:previousQuestion,context_employee_id:contextEmployee,...(employee_id?{employee_id}:{})});previousQuestion=out.context_question||$('#assistantQuestion').value;contextEmployee=out.employee_id||null;$('#assistantAnswer').textContent=out.answer.replace(/(الساعة |الانصراف: |الدوام من | إلى )(\d{2}:\d{2}(?::\d{2})?)/g,(_,label,time)=>label+timeDisplay(time));$('#assistantChoices').innerHTML=(out.choices||[]).map(e=>`<button class="secondary" data-person="${e.id}">${esc(e.name)} · ${esc(e.employee_no)} · ${esc(e.company_name)}</button>`).join('');document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>ask(+b.dataset.person))}catch(e){notify(e.message,true)}finally{button.disabled=false}};
- $('#assistantForm').onsubmit=e=>{e.preventDefault();ask()};
+function assistantPage(){
+ const availableCompanies=me.role==='admin'
+  ?companies.filter(company=>!company.archived)
+  :[...new Map(employees.map(employee=>[employee.company_id,{id:employee.company_id,name:employee.company_name}])).values()];
+ const suggestions=me.role==='employee'?[
+  ['◷','بصماتي اليوم','راجع حضورك وانصرافك','حضوري اليوم'],
+  ['▤','طلباتي اليوم','تابع حالة طلباتك','لخّص طلباتي اليوم'],
+  ['◫','رصيد إجازاتي','اعرف رصيدك المتاح','كم رصيد إجازاتي؟'],
+  ['♙','ملفي الوظيفي','اعرض بياناتك الأساسية','اعرض بياناتي الوظيفية'],
+ ]:[
+  ['◷','الحضور اليوم','راجع البصمات المسجّلة','ملخص الحضور اليوم'],
+  ['▤','الطلبات الواردة','اطّلع على الطلبات وحالاتها','ملخص الطلبات الواردة اليوم'],
+  ['◫','أرصدة الإجازات','اعرض المتاح للموظفين','ملخص أرصدة الإجازات'],
+  ['♙','دليل الموظفين','اعرض الموظفين حسب الشركة','ملخص الموظفين'],
+ ];
+ const canAsk=availableCompanies.length>0;
+ const main=$('#main');
+ main.innerHTML=`
+  <section class="assistant-workspace">
+   <header class="assistant-hero">
+    <div class="assistant-welcome">
+     <img src="./ehkam-icon.png" alt="" width="56" height="56">
+     <div>
+      <h3>حيّاك في مساعد أُسس المسار</h3>
+      <p>اسأل عن الحضور والطلبات والإجازات، وخذ الإجابة من السجلات المتاحة لحسابك.</p>
+     </div>
+    </div>
+    <div id="assistantCompanyControl">${canAsk?dropdown('assistantCompany','الشركة',availableCompanies.map(company=>[company.id,company.name])):'<p>ما فيه شركات متاحة لحسابك حاليًا.</p>'}</div>
+   </header>
+
+   <section class="assistant-shortcuts" aria-labelledby="assistantShortcutsTitle">
+    <h4 id="assistantShortcutsTitle">أسئلة مقترحة</h4>
+    <div class="assistant-cards">
+     ${suggestions.map(([icon,title,description,question])=>`
+      <button class="assistant-prompt" type="button" data-ask="${esc(question)}" ${canAsk?'':'disabled'}>
+       <span class="assistant-prompt-icon" aria-hidden="true">${icon}</span>
+       <span><strong>${title}</strong><small>${description}</small></span>
+       <span class="assistant-prompt-arrow" aria-hidden="true">←</span>
+      </button>`).join('')}
+    </div>
+   </section>
+
+   <section class="assistant-chat" aria-labelledby="assistantChatTitle">
+    <header class="assistant-chat-header">
+     <h4 id="assistantChatTitle">المحادثة</h4>
+     <button class="ghost small" id="assistantClear" type="button" disabled>محادثة جديدة</button>
+    </header>
+    <div class="assistant-exchange" hidden>
+     <div class="assistant-sent" dir="auto" data-i18n-ignore></div>
+     <div class="assistant-reply">
+      <div id="assistantStatus" role="status"></div>
+      <div id="assistantAnswer" role="status" dir="auto" data-i18n-ignore></div>
+      <div id="assistantChoices"></div>
+     </div>
+    </div>
+    <form id="assistantForm">
+     <label for="assistantQuestion">سؤالك</label>
+     <div class="assistant-composer">
+      <textarea id="assistantQuestion" rows="2" maxlength="2000" required
+       placeholder="مثال: اعرض تفاصيل طلب رقم ١٢" ${canAsk?'':'disabled'}></textarea>
+      <button class="primary" type="submit" ${canAsk?'':'disabled'}>إرسال السؤال</button>
+     </div>
+    </form>
+   </section>
+  </section>`;
+
+ window.scrollTo(0,0);
+ const workspace=main.firstElementChild;
+ const find=selector=>workspace.querySelector(selector);
+ const company=find('[name=assistantCompany]');
+ const input=find('#assistantQuestion');
+ const form=find('#assistantForm');
+ const send=form.querySelector('button');
+ const clear=find('#assistantClear');
+ const exchange=find('.assistant-exchange');
+ const sent=find('.assistant-sent');
+ const status=find('#assistantStatus');
+ const answer=find('#assistantAnswer');
+ const choices=find('#assistantChoices');
+ const prompts=workspace.querySelectorAll('[data-ask]');
+ let previousQuestion='',contextEmployee=null,requestVersion=0;
+
+ function setBusy(busy){
+  send.disabled=!canAsk||busy;
+  for(const button of [...prompts,...choices.querySelectorAll('button')])button.disabled=!canAsk||busy;
+ }
+
+ function resetConversation(){
+  requestVersion++;
+  previousQuestion='';
+  contextEmployee=null;
+  input.value='';
+  answer.textContent='';
+  choices.replaceChildren();
+  status.textContent='';
+  exchange.hidden=true;
+  clear.disabled=true;
+  setBusy(false);
+ }
+
+ async function ask(question,employeeId){
+  question=question.trim();
+  if(!canAsk||!question||send.disabled)return;
+  const version=++requestVersion;
+  setBusy(true);
+  exchange.hidden=false;
+  clear.disabled=false;
+  sent.textContent=question;
+  status.textContent='جاري مراجعة السجلات…';
+  answer.textContent='';
+  choices.replaceChildren();
+  try{
+   const result=await api('/assistant',{
+    question,company_id:company.value,previous_question:previousQuestion,
+    context_employee_id:contextEmployee,...(employeeId?{employee_id:employeeId}:{})
+   });
+   if(version!==requestVersion||!workspace.isConnected)return;
+   previousQuestion=result.context_question||question;
+   contextEmployee=result.employee_id||null;
+   status.textContent='';
+   answer.textContent=result.answer.replace(/(الساعة |الانصراف: |الدوام من | إلى )(\d{2}:\d{2}(?::\d{2})?)/g,
+    (_,label,time)=>label+timeDisplay(time));
+   for(const employee of result.choices||[]){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='secondary';
+    button.dataset.person=employee.id;
+    button.setAttribute('data-i18n-ignore','');
+    button.textContent=`${employee.name} · ${employee.employee_no} · ${employee.company_name}`;
+    button.onclick=()=>ask(question,employee.id);
+    choices.append(button);
+   }
+  }catch(error){
+   if(version===requestVersion&&workspace.isConnected)status.textContent=error.message;
+  }finally{
+   if(version===requestVersion&&workspace.isConnected)setBusy(false);
+  }
+ }
+
+ if(company)company.onchange=resetConversation;
+ clear.onclick=()=>{resetConversation();input.focus()};
+ form.onsubmit=event=>{event.preventDefault();ask(input.value)};
+ for(const button of prompts)button.onclick=()=>{
+  input.value=button.dataset.ask;
+  ask(input.value);
+  exchange.scrollIntoView({block:'nearest'});
+ };
 }
 async function vacanciesPage(){
  const jobs=await api('/vacancies');$('#main').innerHTML=`<div class="page-intro"><h3>وظائف شاغرة ورابط التقديم</h3><button id="addVacancy" class="primary">إضافة وظيفة</button></div><div class="cards">${jobs.map(j=>`<section class="panel"><h3>${esc(j.title)}</h3><p>${esc(j.description)}</p><p>إغلاق التقديم: ${esc(dateDisplay(j.closes_on))}</p><a href="/apply/${j.token}" target="_blank" rel="noopener">${esc(location.origin+'/apply/'+j.token)}</a><p><button class="secondary" data-applications="${j.id}">طلبات التوظيف</button></p></section>`).join('')||'<p>لا توجد وظائف شاغرة.</p>'}</div>`;

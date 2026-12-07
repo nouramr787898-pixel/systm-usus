@@ -272,3 +272,94 @@ html[dir="ltr"] .topbar #logout { order: -1; }
   .topbar #logout { padding: 7px 8px; font-size: 11px; }
   .install-actions .ghost { font-size: clamp(10px, 3.5vw, 14px); }
 }
+
+.assistant-workspace { display: grid; gap: 22px; max-width: 1120px; margin-inline: auto; }
+.assistant-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: clamp(20px, 3vw, 34px);
+  border: 1px solid #80394a;
+  border-radius: 22px;
+  color: #fff;
+  background: radial-gradient(ellipse at 86% 15%, #813047, transparent 60%), linear-gradient(128deg, #651429, #37121b);
+  box-shadow: var(--shadow);
+}
+.assistant-welcome { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.assistant-welcome img { flex: none; border-radius: 14px; border: 1px solid #d7b97c; }
+.assistant-welcome h3 { font-size: clamp(19px, 3vw, 27px); }
+.assistant-welcome p { color: #f4e4da; margin-top: 7px; line-height: 1.7; }
+#assistantCompanyControl { flex: 0 1 240px; min-width: 155px; }
+#assistantCompanyControl label { color: #fff; margin: 0; }
+#assistantCompanyControl select { margin-top: 6px; background: #fff; }
+.assistant-shortcuts h4 { margin-bottom: 10px; }
+.assistant-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.assistant-prompt {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 9px;
+  padding: 15px 12px;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid #e7dad5;
+  border-radius: 15px;
+  box-shadow: var(--shadow);
+  text-align: start;
+}
+.assistant-prompt:hover:not(:disabled) { background: #fdf7f2; border-color: #b7985d; }
+.assistant-prompt:disabled { opacity: .65; cursor: default; }
+.assistant-prompt strong, .assistant-prompt small { display: block; }
+.assistant-prompt strong { font-size: 13px; }
+.assistant-prompt small { font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+.assistant-prompt-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f3e8dc;
+  color: var(--brand-primary);
+  font-size: 18px;
+}
+.assistant-prompt-arrow { color: var(--brand-primary); }
+html[dir="ltr"] .assistant-prompt-arrow { transform: scaleX(-1); }
+.assistant-chat { border: 1px solid #e7dad5; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); }
+.assistant-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(14px, 3vw, 23px);
+  border-bottom: 1px solid var(--border);
+}
+.assistant-exchange { display: grid; gap: 12px; background: #fcf9f7; padding: clamp(14px, 3vw, 23px); }
+.assistant-exchange[hidden] { display: none; }
+.assistant-sent, .assistant-reply { padding: 12px 15px; border-radius: 14px; overflow-wrap: anywhere; }
+.assistant-sent { justify-self: end; max-width: 88%; background: #651429; color: #fff; }
+.assistant-reply { justify-self: start; width: min(100%, 760px); background: #fff; border: 1px solid #e7dad5; }
+#assistantStatus:not(:empty) { color: var(--muted); }
+#assistantAnswer { white-space: pre-wrap; line-height: 1.85; text-align: start; }
+#assistantChoices:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#assistantChoices button { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
+#assistantForm { padding: 14px clamp(14px, 3vw, 23px) 18px; }
+#assistantForm label { margin-top: 0; }
+.assistant-composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.assistant-composer textarea { margin: 0; resize: vertical; min-height: 64px; }
+.assistant-composer button { min-height: 44px; }
+@media (max-width: 950px) {
+  .assistant-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .assistant-workspace { gap: 15px; }
+  .assistant-hero { flex-direction: column; align-items: stretch; gap: 16px; }
+  #assistantCompanyControl { flex-basis: auto; min-width: 0; }
+  .assistant-welcome img { width: 43px; height: 43px; }
+  .assistant-welcome { gap: 10px; }
+  .assistant-prompt { grid-template-columns: auto minmax(0, 1fr); padding: 11px 8px; gap: 6px; }
+  .assistant-prompt-icon { width: 25px; height: 29px; font-size: 15px; }
+  .assistant-prompt-arrow { display: none; }
+  .assistant-composer { grid-template-columns: 1fr; }
+  .assistant-composer button { justify-self: end; }
+}
