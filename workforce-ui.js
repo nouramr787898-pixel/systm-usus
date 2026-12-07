@@ -115,6 +115,11 @@ async function showEvaluations(id) {
 }
 
 function attendanceActions(state) {
+    const tasks=state.checkout_tasks;
+    const blocked=state.checkout_blocked&&state.pending.includes('check_out');
+    const reason=tasks?.reason==='no_tasks'
+        ? 'ما فيه مهام مسجلة اليوم. تواصل مع مشرفك لتعيين مهمة.'
+        : 'فيه مهام لليوم ما اعتمدت إلى الآن.';
     return '<div class="actions">' + state.pending.map(action => {
         const checkIn = action === 'check_in';
         const label = checkIn ? 'سجّل حضورك' : 'سجّل انصرافك';
@@ -122,11 +127,12 @@ function attendanceActions(state) {
         return `<button class="${state.alerts.includes(label) ? 'punch-overdue' : 'primary'}"
             id="${checkIn ? 'geoPunch' : 'geoCheckout'}" data-punch-action="${action}"
             ${blocked ? 'disabled' : ''}>${label}</button>`;
-    }).join('') + (state.checkout_blocked ? '<p class="muted">يلزم اعتماد مهام اليوم قبل الانصراف.</p>' : '') +
+    }).join('') + (blocked ? `<div class="checkout-task-status"><p>${reason}</p>${tasks?.remaining?`<p>المهام اللي تنتظر الإكمال أو الاعتماد: ${tasks.remaining}</p>`:''}<button type="button" class="ghost small" id="openCheckoutTasks">عرض مهام اليوم</button></div>` : '') +
     (state.pending.length ? '' : '<p>تم تسجيل الحضور والانصراف لهذا اليوم</p>') + '</div>';
 }
 
 let selectedTaskEmployee;
+let checkoutTasksDay=null;
 const taskStatuses = {assigned:'مكلّف بها', submitted:'بانتظار الاعتماد', approved:'معتمدة', rejected:'مرفوضة'};
 
 async function workTasksPage() {
@@ -139,18 +145,22 @@ async function workTasksPage() {
     const rows = await api(url);
     if (view !== 'work_tasks' || (!own && selectedTaskEmployee && selectedTaskEmployee !== id &&
         available.some(e => e.id === selectedTaskEmployee))) return;
+    const shown=own&&checkoutTasksDay?rows.filter(row=>row.day===checkoutTasksDay):rows;
     $('#main').innerHTML = `<div class="page-intro"><h3>المهام اليومية</h3>
+        ${own&&checkoutTasksDay?'<button id="showAllTasks" type="button" class="ghost">عرض كل المهام</button>':''}
         ${own ? '' : dropdown('taskEmployee','الموظف',available.map(e => [e.id,e.name]),id) +
           '<button id="assignTask" class="primary">إضافة مهمة</button>'}</div>
-        <div class="panel">${rows.map(row => {
+        <div class="panel">${shown.map(row => {
             const actions = own && ['assigned','rejected'].includes(row.status) ? [['submitted','تم إكمال المهمة']] :
                 !own && row.status === 'submitted' ? [['approved','اعتماد'],['rejected','رفض']] : [];
-            return `<article class="panel"><h4>${esc(row.title)}</h4>
+            return `<article class="panel" id="work-task-${row.id}" tabindex="-1"><h4>${esc(row.title)}</h4>
                 <p>${esc(dateDisplay(row.day))} · ${taskStatuses[row.status]}</p>
                 ${row.note ? '<p>' + esc(row.note) + '</p>' : ''}
                 ${actions.map(([action,label]) => `<button class="secondary" data-task-action="${action}" data-task-id="${row.id}">${label}</button>`).join('')}
             </article>`;
         }).join('') || '<p class="empty">لا توجد مهام</p>'}</div>`;
+    const showAll=$('#showAllTasks');
+    if(showAll)showAll.onclick=()=>{checkoutTasksDay=null;render()};
     if (!own) {
         $('[name=taskEmployee]').onchange = event => {
             selectedTaskEmployee = Number(event.target.value);

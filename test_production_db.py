@@ -142,7 +142,13 @@ class ProductionDatabaseTests(unittest.TestCase):
         production_db.copy_database(snapshot,restored,self.identity)
         source_hash=hashlib.sha256(self.database.read_bytes()).hexdigest()
         process,base=launch(code_b,restored)
-        try:self.assertEqual(client(base)('requests/'+str(request))['status'],'approved')
+        try:
+            call=client(base)
+            row=call('requests/'+str(request))
+            self.assertEqual(row['status'],'approved')
+            self.assertEqual(call('attachments/'+str(row['attachments'][0]['id']),binary=True),b'%PDF-1.4\n%%EOF')
+            self.assertEqual(call('companies')[0]['name'],'Persistence sentinel')
+            self.assertEqual(production_db.inspect_database(restored,self.identity)['counts'],before['counts'])
         finally:process.terminate();process.wait(timeout=5);process.stderr.close()
         self.assertEqual(hashlib.sha256(self.database.read_bytes()).hexdigest(),source_hash)
 

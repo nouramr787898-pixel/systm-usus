@@ -20,7 +20,7 @@ async function requestAttachments(form){const files=[...form.querySelector('[nam
 function dropdown(key,title,items,value=''){return `<label>${title}<select name="${key}">${items.map(([v,n])=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
 const formwrap=(parts,btn='حفظ')=>`<form><div class="form-grid">${parts.join('')}</div><div class="form-actions"><button type="submit" class="primary">${btn}</button></div></form>`;
 async function refresh(){const calls=[api('/employees'),api('/requests')];if(me.role==='admin')calls.push(api('/companies'));const out=await Promise.all(calls);employees=out[0];requests=out[1];companies=out[2]||[]}
-async function login(){try{me=await api('/me');$('#login').classList.add('hidden');$('#shell').classList.remove('hidden');$('#username').textContent=me.username;$('#roleTag').textContent={admin:'مدير النظام',manager:'المشرف المباشر',employee:'الموظف'}[me.role];await refresh();view=me.role==='admin'?'dashboard':me.role==='manager'?'requests':'profile';await render();const linked=/^#request-(\d+)$/.exec(location.hash);if(linked)await requestDetail(+linked[1]);refreshLiveWorkspace()}catch{$('#login').classList.remove('hidden');$('#shell').classList.add('hidden')}}
+async function login(){try{me=await api('/me');$('#login').classList.add('hidden');$('#shell').classList.remove('hidden');$('#username').textContent=me.username;$('#roleTag').textContent={admin:'مدير النظام',manager:'المشرف المباشر',employee:'الموظف'}[me.role];await refresh();view=me.role==='admin'?'dashboard':me.role==='manager'?'requests':'profile';await render();await openRecordLink(location.hash);refreshLiveWorkspace()}catch{$('#login').classList.remove('hidden');$('#shell').classList.add('hidden')}}
 $('#loginForm').onsubmit=async e=>{e.preventDefault();try{await api('/login',Object.fromEntries(new FormData(e.target)));e.target.reset();await login()}catch(x){notify(x.message,true)}};
 
 // Employee-only recovery with accessible segmented code input.
@@ -73,7 +73,7 @@ $('#logout').onclick=()=>{
  };
 };
 $('#closeModal').onclick=()=>$('#modal').close();$('#mobileMenu').onclick=()=>toggleMobileMenu();$('#switchLang').onclick=()=>{lang=lang==='ar'?'en':'ar';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';render()};
-function menu(){const keys=me.role==='admin'?['dashboard','companies','employees','requests','hr_contact','leave','attendance','reports','policies','absence','notifications','archive','audit']:me.role==='manager'?['profile','requests','hr_contact','employees','attendance','leave','absence','notifications']:['profile','leave','my_requests','hr_contact','attendance','absence','notifications'];keys.push('work_tasks','assistant');if(me.role==='admin')keys.push('vacancies');$('#nav').innerHTML=keys.map(k=>`<button data-nav="${k}" class="${view===k||(view==='company_staff'&&k==='companies')?'active':''}">${({assistant:'✦',vacancies:'▤',dashboard:'◈',companies:'▦',employees:'♙',requests:'▤',leave:'▥',attendance:'◷',reports:'▧',archive:'▣',audit:'☷',profile:'♙',my_requests:'▤',hr_contact:'✉',policies:'⚙',absence:'◷',notifications:'♧',work_tasks:'☑'})[k]} &nbsp; ${(names[k]||['ملفي الشخصي','My profile'])[lang==='ar'?0:1]}</button>`).join('');document.querySelectorAll('[data-nav]').forEach(n=>n.onclick=()=>{view=n.dataset.nav;toggleMobileMenu(false);render()})}
+function menu(){const keys=me.role==='admin'?['dashboard','companies','employees','requests','hr_contact','leave','attendance','reports','policies','absence','notifications','archive','audit']:me.role==='manager'?['dashboard','profile','requests','hr_contact','employees','attendance','leave','absence','notifications']:['profile','leave','my_requests','hr_contact','attendance','absence','notifications'];keys.push('work_tasks','assistant');if(me.role==='admin')keys.push('vacancies');$('#nav').innerHTML=keys.map(k=>`<button data-nav="${k}" class="${view===k||(view==='company_staff'&&k==='companies')?'active':''}">${({assistant:'✦',vacancies:'▤',dashboard:'◈',companies:'▦',employees:'♙',requests:'▤',leave:'▥',attendance:'◷',reports:'▧',archive:'▣',audit:'☷',profile:'♙',my_requests:'▤',hr_contact:'✉',policies:'⚙',absence:'◷',notifications:'♧',work_tasks:'☑'})[k]} &nbsp; ${(names[k]||['ملفي الشخصي','My profile'])[lang==='ar'?0:1]}</button>`).join('');document.querySelectorAll('[data-nav]').forEach(n=>n.onclick=()=>{view=n.dataset.nav;if(view==='work_tasks')checkoutTasksDay=null;toggleMobileMenu(false);render()})}
 function formatWorkweek(raw){const days={0:'الاثنين',1:'الثلاثاء',2:'الأربعاء',3:'الخميس',4:'الجمعة',5:'السبت',6:'الأحد'};return String(raw||'').split(',').map(x=>days[x.trim()]).filter(Boolean).join('، ')||'غير محدد'}
 function profileFact(label,value){const v=(value===undefined||value===null||String(value).trim()==='')?'غير مسجل':value;return `<div class="emp-fact"><span>${esc(label)}</span><strong>${esc(v)}</strong></div>`}
 function profileSection(title,icon,items){return `<section class="emp-section"><h3><span class="emp-section-icon">${icon}</span>${title}</h3><div class="emp-facts">${items.join('')}</div></section>`}
@@ -93,9 +93,36 @@ function myRequestsPage(){if(me.role!=='employee'){view='requests';return reques
 function photoControl(id){return `<div class="panel"><label>صورة الموظف الشخصية (PNG / JPG / WEBP، حتى 200 كيلوبايت)<input type="file" id="photoUpload" accept="image/png,image/jpeg,image/webp"></label><button class="primary" id="savePhoto" type="button">حفظ الصورة</button></div>`}
 async function uploadPhoto(id){const f=$('#photoUpload')?.files?.[0];if(!f)return notify('اختر صورة أولًا',true);if(f.size>200*1024)return notify('يرجى اختيار صورة أقل من 200 كيلوبايت',true);if(!['image/png','image/jpeg','image/webp'].includes(f.type))return notify('صيغة الصورة غير مدعومة',true);const reader=new FileReader();reader.onload=async()=>{try{await api('/employees/'+id,{photo:reader.result});await refresh();await employeeDetail(id);notify('تم حفظ الصورة')}catch(e){notify(e.message,true)}};reader.readAsDataURL(f)}
 
-async function render(){if(!me)return;menu();$('#pageTitle').textContent=names[view][lang==='ar'?0:1];$('#subtitle').textContent='إدارة الموارد البشرية من مكان واحد';const m=$('#main');try{switch(view){case 'work_tasks':return await workTasksPage();case 'assistant':return assistantPage();case 'vacancies':return vacanciesPage();case 'dashboard':if(me.role!=='admin'){view=me.role==='manager'?'requests':'profile';return render()}return await dashboard();case 'policies':return policiesPage();case 'absence':return absencePage();case 'notifications':return notificationsPage();case 'profile':return await profilePage();case 'hr_contact':return hrContactPage();case 'my_requests':return await myRequestsPage();case 'companies':return companiesPage();case 'company_staff':return companyStaffPage();case 'employees':return employeePage();case 'requests':return requestsPage();case 'leave':return await leavePage();case 'attendance':return await attendancePage();case 'reports':return reportsPage();case 'archive':return archivePage();case 'audit':return await auditPage()}}catch(e){m.innerHTML=`<div class="panel">${esc(e.message)}</div>`}}
+async function render(){if(!me)return;menu();$('#pageTitle').textContent=names[view][lang==='ar'?0:1];$('#subtitle').textContent='إدارة الموارد البشرية من مكان واحد';const m=$('#main');try{switch(view){case 'work_tasks':return await workTasksPage();case 'assistant':return assistantPage();case 'vacancies':return vacanciesPage();case 'dashboard':if(me.role==='employee'){view='profile';return render()}return await dashboard();case 'policies':return policiesPage();case 'absence':return absencePage();case 'notifications':return notificationsPage();case 'profile':return await profilePage();case 'hr_contact':return hrContactPage();case 'my_requests':return await myRequestsPage();case 'companies':return companiesPage();case 'company_staff':return companyStaffPage();case 'employees':return employeePage();case 'requests':return requestsPage();case 'leave':return await leavePage();case 'attendance':return await attendancePage();case 'reports':return reportsPage();case 'archive':return archivePage();case 'audit':return await auditPage()}}catch(e){m.innerHTML=`<div class="panel">${esc(e.message)}</div>`}}
 function stat(title,num){return `<div class="stat"><small>${title}</small><strong>${fmt(num)}</strong></div>`}
-async function dashboard(){const d=await api('/dashboard');$('#main').innerHTML=`<div class="page-intro"><div><h3>أهلًا بك في بوابة اُسس المسار</h3><p>نظرة سريعة على النشاط والطلبات داخل نطاق صلاحياتك</p></div><button class="secondary" id="newRequest">＋ طلب جديد</button></div><div class="grid">${stat('الشركات',d.companies)}${stat('الموظفون',d.employees)}${stat('الطلبات',d.requests)}${stat('قيد المراجعة',d.pending)}</div><div class="panel"><h3>آخر الطلبات</h3>${requestTable(d.recent)}</div>`;$('#newRequest').onclick=()=>newRequest()}
+async function dashboard(){
+ const data=await api('/dashboard');
+ if(view!=='dashboard')return;
+ const {requests:pendingRequests,tasks}=data.needs_action||{requests:[],tasks:[]};
+ const requestLinks=pendingRequests.map(row=>`<li><a href="#request-${row.id}">${esc(types[row.type]||row.type)} · EH-${String(row.id).padStart(6,'0')}</a><small data-i18n-ignore>${esc(row.employee_name)} · ${esc(row.company_name)}</small></li>`);
+ const taskLinks=tasks.map(task=>`<li><button class="ghost small" type="button" data-review-task="${task.id}" data-task-employee="${task.employee_id}" data-i18n-ignore>${esc(task.title)}</button><small data-i18n-ignore>${esc(task.employee_name)} · ${esc(task.company_name)} · ${esc(dateDisplay(task.day))}</small></li>`);
+ const actionList=items=>items.length?`<ul class="dashboard-action-list">${items.join('')}</ul>`:'<p class="muted">ما فيه عناصر تنتظر إجراءك.</p>';
+ $('#main').innerHTML=`
+  <div class="page-intro"><div><h3>أهلًا بك في بوابة اُسس المسار</h3><p>نظرة سريعة على النشاط والطلبات داخل نطاق صلاحياتك</p></div><button class="secondary" id="newRequest">＋ طلب جديد</button></div>
+  <div class="grid">${stat('الشركات',data.companies)}${stat('الموظفون',data.employees)}${stat('الطلبات',data.requests)}${stat('قيد المراجعة',data.pending)}</div>
+  <section class="panel" aria-labelledby="dashboardActionTitle"><h3 id="dashboardActionTitle">يحتاج إجراءك</h3>
+   <div class="dashboard-action-columns">
+    <section><h4>طلبات تحتاج موافقتك · ${pendingRequests.length}</h4>${actionList(requestLinks)}</section>
+    <section><h4>مهام تحتاج اعتمادك · ${tasks.length}</h4>${actionList(taskLinks)}</section>
+   </div>
+  </section><div class="panel"><h3>آخر الطلبات</h3>${requestTable(data.recent)}</div>`;
+ $('#newRequest').onclick=()=>newRequest();
+ document.querySelectorAll('[data-review-task]').forEach(button=>{
+  button.onclick=async()=>{
+   selectedTaskEmployee=Number(button.dataset.taskEmployee);
+   view='work_tasks';
+   await render();
+   const task=$('#work-task-'+Number(button.dataset.reviewTask));
+   task?.focus();
+   task?.scrollIntoView({block:'center'});
+  };
+ });
+}
 function companiesPage(){if(me.role!=='admin')return;$('#main').innerHTML=`<div class="page-intro"><p>إدارة المنشآت وفصل بيانات كل منشأة</p><button class="primary" id="addCompany">＋ إضافة شركة</button></div><div class="filterbar"><input id="companySearch" placeholder="بحث عن شركة"></div><div class="cards" id="companyCards"></div>`;function draw(){const q=$('#companySearch').value.trim();$('#companyCards').innerHTML=companies.filter(c=>!c.archived&&c.name.includes(q)).map(c=>`<div class="company-card"><div class="company-logo">${esc(c.name[0])}</div><h3>${esc(c.name)}</h3><p class="muted">${esc(c.city||'—')} · ينتهي التعاقد ${esc(dateDisplay(c.contract_end)||'غير محدد')}</p><div class="meta"><span>الموظفون: <b>${c.staff_count}</b></span><span>طلبات مفتوحة: <b>${c.pending_count}</b></span></div><div class="actions"><button class="secondary small" onclick="viewCompany(${c.id})">عرض الموظفين</button><button class="ghost small" onclick="archiveItem('company',${c.id},true)">أرشفة</button></div></div>`).join('')||'<div class="empty">لا توجد شركات</div>'}draw();$('#companySearch').oninput=draw;$('#addCompany').onclick=()=>openModal('إضافة شركة',formwrap([field('name','اسم المنشأة','text','','required'),field('name_en','الاسم بالإنجليزية'),field('city','المدينة'),field('address','عنوان الشركة','text','','required'),field('gps_url','عنوان GPS','url','','placeholder="https://maps.app.goo.gl/..." dir="ltr"'),`<p class="info">الصق رابط Google Maps لدبوس موقع الشركة لتفعيل التحقق الجغرافي للحضور.</p>`,field('contract_end','تاريخ نهاية التعاقد','date')]),v=>api('/companies',v))}
 window.viewCompany=id=>{view='company_staff';selectedEmployee=null;window.companyStaffId=Number(id);render()};
 function activeCompanyOptions(){const active=companies.filter(c=>!c.archived);return active.map(c=>[c.id,active.filter(x=>x.name===c.name).length>1?`${c.name} — #${c.id}${c.city?' · '+c.city:''}`:c.name])}
@@ -163,6 +190,8 @@ async function attendancePage(){
  const [sites,state]=isEmployee?await Promise.all([api('/attendance-sites'),api('/attendance-state')]):[[],null];
  $('#main').innerHTML=`<div class="page-intro"><div><h3>الحضور والانصراف</h3><p>${isEmployee?'سجّل حضورك أو انصرافك وأنت داخل نطاق موقع الشركة المحدد.':'سجل البصمات الجغرافية حسب صلاحياتك.'}</p></div>${isEmployee?attendanceActions(state):''}</div>${isEmployee?`<div class="panel">${dropdown('punchSite','اختر موقع الحضور أو الانصراف',sites.map(s=>[s.id,s.name]),previousSite)}</div><div class="panel info">اسمح للمتصفح باستخدام الموقع. يلزم أن تكون دقة الموقع 100 متر أو أفضل وأن تكون داخل نطاق الموقع المختار.</div>`:`<div class="filterbar">${dropdown('attEmployee','الموظف',es.map(e=>[e.id,e.name]),id)}${field('from','من تاريخ','date')}${field('to','إلى تاريخ','date')}<button id="filterAtt" class="secondary">بحث</button></div>`}<div class="panel" id="attendanceRows">${attendanceTable(rows)}</div>`;
  addAttendanceFilters(id);
+ const openTasks=$('#openCheckoutTasks');
+ if(openTasks)openTasks.onclick=()=>{checkoutTasksDay=state.day;view='work_tasks';render()};
  if(isEmployee){
   document.querySelectorAll('[data-punch-action]').forEach(button=>{
    button.onclick=()=>{
@@ -263,6 +292,7 @@ function assistantPage(){
       <div id="assistantStatus" role="status"></div>
       <div id="assistantAnswer" role="status" dir="auto" data-i18n-ignore></div>
       <div id="assistantChoices"></div>
+      <div id="assistantSources"></div>
      </div>
     </div>
     <form id="assistantForm">
@@ -289,6 +319,7 @@ function assistantPage(){
  const status=find('#assistantStatus');
  const answer=find('#assistantAnswer');
  const choices=find('#assistantChoices');
+ const sources=find('#assistantSources');
  const prompts=workspace.querySelectorAll('[data-ask]');
  let previousQuestion='',contextEmployee=null,requestVersion=0;
 
@@ -304,6 +335,7 @@ function assistantPage(){
   input.value='';
   answer.textContent='';
   choices.replaceChildren();
+  sources.replaceChildren();
   status.textContent='';
   exchange.hidden=true;
   clear.disabled=true;
@@ -321,6 +353,7 @@ function assistantPage(){
   status.textContent='جاري مراجعة السجلات…';
   answer.textContent='';
   choices.replaceChildren();
+  sources.replaceChildren();
   try{
    const result=await api('/assistant',{
     question,company_id:company.value,previous_question:previousQuestion,
@@ -332,6 +365,18 @@ function assistantPage(){
    status.textContent='';
    answer.textContent=result.answer.replace(/(الساعة |الانصراف: |الدوام من | إلى )(\d{2}:\d{2}(?::\d{2})?)/g,
     (_,label,time)=>label+timeDisplay(time));
+   for(const record of result.sources||[]){
+    const link=document.createElement('a');
+    link.className='ghost small';
+    if(record.kind==='request'){
+     link.href=`#request-${record.id}`;
+     link.textContent=`فتح الطلب #${record.id}`;
+    }else if(record.kind==='attendance'){
+     link.href=`#attendance/${record.employee_id}/${record.from}/${record.to}`;
+     link.textContent=record.employee_name?`سجل الحضور · ${record.employee_name}`:'فتح سجل الحضور';
+    }else continue;
+    sources.append(link);
+   }
    for(const employee of result.choices||[]){
     const button=document.createElement('button');
     button.type='button';
@@ -364,7 +409,33 @@ async function vacanciesPage(){
  document.querySelectorAll('[data-applications]').forEach(b=>b.onclick=async()=>{try{const rows=await api('/vacancies/'+b.dataset.applications+'/applications');openModal('طلبات التوظيف',rows.map(r=>`<section class="panel"><h4>${esc(r.name)}</h4><p>${esc(r.email)} · ${esc(r.phone)}</p><p>${esc(r.notes)}</p><p>${esc(r.consent_text)}</p><a href="/api/applications/${r.id}/cv">تنزيل السيرة الذاتية</a></section>`).join('')||'لا توجد طلبات') }catch(e){notify(e.message,true)}});
 }
 async function employeeSitesControl(id){const e=employees.find(x=>x.id===id);const list=await api('/sites?company_id='+e.company_id);let selected=JSON.parse(e.allowed_site_ids||'[]');if(!selected.length&&e.site_id)selected=[e.site_id];openModal('مواقع البصمة المسموحة',`<form><p>اختر المواقع المسموح للموظف بالبصمة عليها. بدون اختيار يُستخدم موقعه المخصص أو موقع الشركة.</p>${list.map(s=>`<label><input type="checkbox" name="allowedSite" value="${s.id}" ${selected.includes(s.id)?'checked':''}>${esc(s.name)}</label>`).join('')}<button class="primary" type="submit">حفظ المواقع</button></form>`,()=>api('/employees/'+id,{allowed_site_ids:[...document.querySelectorAll('#modal [name=allowedSite]:checked')].map(x=>+x.value)}))}
-window.addEventListener('hashchange',()=>{const m=/^#request-(\d+)$/.exec(location.hash);if(me&&m)requestDetail(+m[1])});
+async function openRecordLink(hash){
+ if(!me)return;
+ const request=/^#request-(\d+)$/.exec(hash);
+ const attendance=/^#attendance\/(\d+)\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})$/.exec(hash);
+ try{
+  if(request)await requestDetail(Number(request[1]));
+  else if(attendance){
+   const [,employee,from,to]=attendance;
+   const rows=await api('/attendance?'+new URLSearchParams({employee_id:employee,from,to}));
+   if(location.hash!==hash)return;
+   const period=`${esc(dateDisplay(from))} – ${esc(dateDisplay(to))}`;
+   openModal('سجل الحضور',`<p class="muted">${period}</p>${rows.length?attendanceTable(rows):'<p>ما فيه بصمات مسجّلة في الفترة المحددة.</p>'}`);
+   translatePage();
+  }
+ }catch(error){notify(error.message,true)}
+}
+window.addEventListener('hashchange',()=>openRecordLink(location.hash));
+$('#modal').addEventListener('close',()=>{
+ if(/^(#request-\d+|#attendance\/\d+\/)/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
+});
+$('#main').addEventListener('click',event=>{
+ const link=event.target.closest('a[href^="#request-"],a[href^="#attendance/"]');
+ if(link&&link.hash===location.hash&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey){
+  event.preventDefault();
+  openRecordLink(link.hash);
+ }
+});
 
 function attendanceDurationText(rows){const seconds=attendanceSeconds(rows);
  if(lang==='en'&&seconds>0){

@@ -84,7 +84,8 @@ def request_summary(c,u,question,core,employee_id=None,company_id=None):
     out+=['الحالات: '+ '، '.join(f'{k}: {v}' for k,v in states.items()),'الأنواع: '+ '، '.join(f'{k}: {v}' for k,v in kinds.items())]
     for r in rows[:30]:out.append(f"• طلب #{r['id']} — {r['employee_name']} ({r['employee_no']}) — {r['company_name']} — {REQUEST_KINDS.get(r['type'],r['type'])} — {REQUEST_STATES.get(r['status'],r['status'])}.")
     if len(rows)>30:out.append(f'عُرض أحدث 30 طلبًا من {len(rows)}؛ حدّد موظفًا أو فترة أقصر للتفاصيل.')
-    return {'answer':'\n'.join(out),'from':start,'to':end}
+    return {'answer':'\n'.join(out),'from':start,'to':end,
+            'sources':[{'kind':'request','id':r['id']} for r in rows[:30]]}
 
 
 def system_summary(c,u,question,core,people,company_id=None):
@@ -102,7 +103,9 @@ def system_summary(c,u,question,core,people,company_id=None):
                 missing=core.hr.scan_absences(c,e,start,end,core)
                 out.append(f"• {e['name']} ({e['employee_no']}) — {e['company_name']}: حضور {present} يوم، غياب معتمد {sum(r['status']=='approved' for r in missing)}، أيام بانتظار المراجعة {sum(r['status']=='pending' for r in missing)}.")
         out.insert(1,f'إجمالي أيام الحضور المسجلة: {count}. عدم وجود بصمة لا يثبت غيابًا معتمدًا.')
-        return {'answer':'\n'.join(out),'from':start,'to':end}
+        return {'answer':'\n'.join(out),'from':start,'to':end,
+                'sources':[{'kind':'attendance','employee_id':e['id'],'employee_name':e['name'],
+                            'from':start,'to':end} for e in people[:30]]}
     if any(word in q for word in ('موظف','موظفين','شرك','شركات')):
         return {'answer':f"الموظفون المتاحون لحسابك: {len(people)}، الشركات: {len({e['company_id'] for e in people})}.\n"+'\n'.join(f"• {e['name']} ({e['employee_no']}) — {e['company_name']} — {e['job']}" for e in people)}
     if any(word in q for word in ('اجاز','ارصده','رواتب','راتب','عقد')):
@@ -132,7 +135,8 @@ def answer(c,u,d,core):
     if request_number:
         target=next((r for r in core.visible_requests(c,u) if r['id']==int(request_number[1]) and (company_id is None or r['company_id']==company_id)),None)
         if not target:return {'answer':'الطلب غير موجود ضمن السجلات المتاحة لحسابك.'}
-        return {'answer':f"طلب #{target['id']} — {target['employee_name']} ({target['employee_no']}) — {target['company_name']}.\nالنوع: {REQUEST_KINDS.get(target['type'],target['type'])}، الحالة: {REQUEST_STATES.get(target['status'],target['status'])}.\nتاريخ الإنشاء: {target['created_at'][:10]}.\nالملاحظات: {target['notes'] or 'لا توجد'}."}
+        return {'answer':f"طلب #{target['id']} — {target['employee_name']} ({target['employee_no']}) — {target['company_name']}.\nالنوع: {REQUEST_KINDS.get(target['type'],target['type'])}، الحالة: {REQUEST_STATES.get(target['status'],target['status'])}.\nتاريخ الإنشاء: {target['created_at'][:10]}.\nالملاحظات: {target['notes'] or 'لا توجد'}.",
+                'sources':[{'kind':'request','id':target['id']}]}
     previous=str(d.get('previous_question') or '')[:2000]
     code_only=re.fullmatch(r'[\w-]+(?:\s*\([\w-]+\))?',question) or any(q in (normalize(e['name']),normalize(e['employee_no']),normalize(e['name'])+' ('+normalize(e['employee_no'])+')') for e in people)
     if previous and code_only:question=previous+' '+original_question;q=normalize(question)
@@ -193,7 +197,8 @@ def answer(c,u,d,core):
         files=[r['name'] for r in c.execute('SELECT name FROM employee_files WHERE employee_id=? ORDER BY id',(e['id'],))]
         out.append('المستندات المسجلة: '+('، '.join(files) or 'لا توجد مستندات')+'.')
     out.append('المصدر: السجلات المتاحة لحسابك. موقع البصمة ليس تتبعًا للموقع الحالي.')
-    return {'answer':'\n'.join(out),'employee_id':e['id'],'from':start,'to':end,'context_question':question}
+    return {'answer':'\n'.join(out),'employee_id':e['id'],'from':start,'to':end,'context_question':question,
+            'sources':[{'kind':'attendance','employee_id':e['id'],'from':start,'to':end}]}
 
 
 def handle(h,c,u,path,method,core):

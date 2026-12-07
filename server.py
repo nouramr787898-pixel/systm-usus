@@ -204,6 +204,7 @@ def validate_attachments(items):
 
 
 def request_access(c,u,r):
+ if u['role']=='manager' and r['company_id']!=u['company_id']:fail('غير مصرح لك بالوصول',403)
  user_allowed_emp(c,u,r['employee_id'])
  if r['type']=='hr_contact' and u['role']!='admin' and r['employee_id']!=u['employee_id']:fail('مراسلات الموارد البشرية خاصة بالموظف والإدارة',403)
 
@@ -376,6 +377,37 @@ def visible_employees(c,u,include_archived=False):
   for x in rows:
    for sensitive in ('basic','housing','transport','other','gross_salary'):pass # their own salary permitted
  return rows
+
+def dashboard_actions(c,u,employees,requests):
+ if u['role'] not in ('admin','manager'):return {'requests':[],'tasks':[]}
+ staff={e['id']:e for e in employees if e['id']!=u['employee_id']}
+ stage_approvals={}
+ for row in c.execute("""SELECT d.request_id, actor.employee_id FROM request_decisions d
+  JOIN users actor ON actor.id=d.user_id WHERE d.status='manager_approved'"""):
+  stage_approvals.setdefault(row['request_id'],set()).add(row['employee_id'])
+ actionable=[]
+ for row in requests:
+  employee=staff.get(row['employee_id'])
+  if not employee or row['status'] not in ('new','review') or row['type']=='delegation':continue
+  if u['role']=='manager' and (row['type'] in ('investigation','hr_contact') or row['approval_mode']=='admin_only'):continue
+  if row['approval_mode']=='supervisor_then_admin' and employee['manager_id'] and row['type'] not in ('investigation','hr_contact'):
+   approved=stage_approvals.get(row['id'],set())
+   if u['role']=='manager' and approved:continue
+   if u['role']=='admin' and employee['manager_id'] not in approved:continue
+  actionable.append({key:row[key] for key in ('id','type','employee_name','company_name')})
+ tasks=[]
+ query="""SELECT task.id,task.employee_id,task.title,task.day FROM work_tasks task
+  JOIN employees e ON e.id=task.employee_id JOIN companies co ON co.id=e.company_id
+  WHERE task.status='submitted' AND e.archived=0 AND co.archived=0"""
+ parameters=[]
+ if u['role']=='manager':
+  query+=' AND e.company_id=? AND e.manager_id=?'
+  parameters=[u['company_id'],u['employee_id']]
+ for row in c.execute(query+' ORDER BY task.day,task.id',parameters):
+  employee=staff.get(row['employee_id'])
+  if employee:tasks.append({**dict(row),'employee_name':employee['name'],'company_name':employee['company_name']})
+ return {'requests':actionable,'tasks':tasks}
+
 
 def visible_requests(c,u):
  q='''SELECT r.*,e.name employee_name,e.employee_no,c.name company_name,c.approval_mode FROM requests r JOIN employees e ON e.id=r.employee_id JOIN companies c ON c.id=r.company_id WHERE 1=1''';p=[]
@@ -600,7 +632,7 @@ class Handler(BaseHTTPRequestHandler):
    if path=='/api/dashboard' and method=='GET':
     es=visible_employees(c,u);rr=visible_requests(c,u)
     co=c.execute('SELECT COUNT(*) FROM companies WHERE archived=0').fetchone()[0] if u['role']=='admin' else 1
-    return self.write({'companies':co,'employees':len(es),'requests':len(rr),'pending':sum(r['status'] in ('new','review') for r in rr),'recent':rr[:5]})
+    return self.write({'companies':co,'employees':len(es),'requests':len(rr),'pending':sum(r['status'] in ('new','review') for r in rr),'recent':rr[:5],'needs_action':dashboard_actions(c,u,es,rr)})
    if path=='/api/companies' and method=='GET':
     if u['role']!='admin':fail('غير مصرح',403)
     return self.write([dict(x) for x in c.execute('''SELECT c.*,(SELECT COUNT(*) FROM employees e WHERE e.company_id=c.id AND e.archived=0) staff_count,(SELECT COUNT(*) FROM requests r WHERE r.company_id=c.id AND r.status IN ('new','review')) pending_count FROM companies c ORDER BY c.archived,c.id DESC''')])
@@ -871,7 +903,8 @@ class Handler(BaseHTTPRequestHandler):
        ON CONFLICT(employee_id,day) DO UPDATE SET check_in=excluded.check_in,source=excluded.source,check_in_site=excluded.check_in_site''',(e['id'],day,stamp,'gps_geofence',site['name']))
      message='تم تسجيل الحضور بنجاح'
     else:
-     if workforce.task_blocked(c,e['id'],day):fail('لا يمكن تسجيل الانصراف قبل اعتماد مهام اليوم',409)
+     task_reason=workforce.checkout_tasks(c,e['id'],day)['reason']
+     if task_reason:fail(workforce.CHECKOUT_TASK_MESSAGES[task_reason],409)
      c.execute('''INSERT INTO attendance(employee_id,day,check_out,source,check_out_site) VALUES(?,?,?,?,?)
        ON CONFLICT(employee_id,day) DO UPDATE SET check_out=excluded.check_out,source=excluded.source,check_out_site=excluded.check_out_site''',(e['id'],day,stamp,'gps_geofence',site['name']))
      message='تم تسجيل الانصراف بنجاح'

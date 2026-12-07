@@ -15,12 +15,73 @@ class PortalFeatureTests(unittest.TestCase):
     client=fixture.WorkflowTests.client
     create=fixture.WorkflowTests.create
 
+    def test_cross_company_request_payroll_and_attachment_scope(self):
+        document = {'name':'scope.pdf','mime':'application/pdf','data':base64.b64encode(b'%PDF-1.4\n%%EOF').decode()}
+        original = self.create(attachments=[document])
+        self.assertEqual(self.admin('companies',{'name':'شركة مستقلة'})[0],201)
+        company = next(row['id'] for row in self.admin('companies')[1] if row['name']=='شركة مستقلة')
+        password = 'SeparateFixture!2026'
+        def create_user(name, role='employee', **extra):
+            code, result = self.admin('employees',{'company_id':company,'name':name,'login_password':password,
+                                                  'login_role':role,**extra})
+            self.assertEqual(code,201,result)
+            return result['id'],self.client(name,password,role)
+
+        manager_id, manager = create_user('مشرف الشركة الثانية','manager')
+        employee_id, employee = create_user('موظف الشركة الثانية',manager_id=manager_id,basic=8147)
+        code, request = employee('requests',{'employee_id':employee_id,'type':'open','title':'طلب الشركة الثانية',
+                                            'notes':'طلب تجريبي للشركة الثانية','attachments':[document]})
+        self.assertEqual(code,201,request)
+        rid = request['id']
+        attachment = employee(f'requests/{rid}')[1]['attachments'][0]['id']
+        files = self.admin(f'employee-files?employee_id={employee_id}',{'attachments':[document]})[1]
+        self.assertEqual(len(files),1)
+        file_id = files[0]['id']
+        self.assertEqual([r['id'] for r in manager('dashboard')[1]['needs_action']['requests']],[rid])
+        self.assertNotIn(rid,[r['id'] for r in self.manager('dashboard')[1]['needs_action']['requests']])
+        self.assertEqual(self.employee('dashboard')[1]['needs_action'],{'requests':[],'tasks':[]})
+
+        for other in (self.manager,self.employee):
+            for path in (f'requests/{rid}',f'attachments/{attachment}',f'employee-files/{file_id}',
+                         f'attendance?employee_id={employee_id}'):
+                self.assertEqual(other(path)[0],403,path)
+        self.assertEqual(manager(f'attachments/{attachment}',binary=True)[1],b'%PDF-1.4\n%%EOF')
+        self.assertEqual(employee(f'employee-files/{file_id}',binary=True)[1],b'%PDF-1.4\n%%EOF')
+        self.assertEqual(self.manager(f'reports?type=salaries&employee_id={employee_id}')[1],[])
+        self.assertEqual(self.employee('reports?type=salaries')[0],403)
+        self.assertEqual(manager(f'reports?type=salaries&employee_id={employee_id}')[1][0]['employee_id'],employee_id)
+        own_answer = manager('assistant',{'question':f'تفاصيل الطلب رقم {rid}'})[1]
+        other_answer = self.manager('assistant',{'question':f'تفاصيل الطلب رقم {rid}'})[1]
+        self.assertEqual(own_answer['sources'],[{'kind':'request','id':rid}])
+        self.assertNotIn('sources',other_answer)
+
+        # Transferring a worker does not transfer historical request records.
+        with server.conn() as c:
+            c.execute('UPDATE employees SET company_id=?,manager_id=? WHERE id=2',(company,manager_id))
+        self.assertEqual(manager(f'requests/{original}')[0],403)
+
+    def test_dashboard_tracks_sequential_approval_stage(self):
+        with server.conn() as c:
+            c.execute("UPDATE companies SET approval_mode='supervisor_then_admin' WHERE id=1")
+        rid=self.create()
+        def waiting(client):
+            return [r['id'] for r in client('dashboard')[1]['needs_action']['requests']]
+        self.assertIn(rid,waiting(self.manager))
+        self.assertNotIn(rid,waiting(self.admin))
+        self.assertEqual(self.manager(f'requests/{rid}',{'status':'approved'})[0],200)
+        self.assertNotIn(rid,waiting(self.manager))
+        self.assertIn(rid,waiting(self.admin))
+        self.assertEqual(self.admin(f'requests/{rid}',{'status':'approved'})[0],200)
+        self.assertNotIn(rid,waiting(self.admin))
+
     def test_assistant_attendance_name_id_and_missing_punch(self):
         code,out=self.admin('assistant',{'question':'سارة خالد حضرت النهارده؟'})
         self.assertEqual(code,200);self.assertIn('لا توجد بصمة',out['answer'])
         self.employee('attendance',{'action':'check_in','latitude':30.1390381,'longitude':31.2558794,'accuracy':10})
         code,out=self.admin('assistant',{'question':'الموظف EH-0002 حاضر النهارده؟'})
         self.assertEqual(code,200);self.assertIn('نعم، مسجل له حضور',out['answer']);self.assertIn('شركة الأفق',out['answer'])
+        self.assertEqual(out['sources'][0]['employee_id'],2)
+        self.assertEqual(out['sources'][0]['kind'],'attendance')
         with server.conn() as c:c.execute("UPDATE attendance SET check_in='09:00:01',check_out='10:02:04' WHERE employee_id=2")
         out=self.admin('assistant',{'question':'عدد حضور سارة خالد الشهر ده'})[1]
         self.assertIn('01:02:03',out['answer']);self.assertIn('الغياب المعتمد',out['answer'])

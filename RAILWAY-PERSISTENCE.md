@@ -148,3 +148,9 @@ python3 -m unittest -v test_hr test_workflow test_demo test_production_db test_b
 تغطي الاختبارات الصيانة دون قاعدة أو حتى مع ملف غير صالح لا يُفتح، منع تسريب ملفات الكود أو إدخال بيانات عبر HTTP، رفض عدم وجود TTY ورفض fallback ظاهر لكلمة المرور، عدم التحول الآلي إلى app، رفض القاعدة المفقودة/المختلفة، وحفظ البيانات والمرفقات بعد إعادة التشغيل وتبديل مجلد الكود عبر entrypoint الجديد، واسترجاع نسخة منفصلة دون تغيير الأصل. هذه محاكاة محلية؛ Restart/Deploy/SSH على Railway لم تنفذ.
 
 المصادر: [CLI v5.71.0 — volume target](https://github.com/railwayapp/cli/blob/v5.71.0/src/commands/volume.rs)، [Active Deployment prerequisite](https://github.com/railwayapp/cli/blob/v5.71.0/src/controllers/project.rs)، [Staged Changes](https://docs.railway.com/deployments/staged-changes)، [Volumes](https://docs.railway.com/volumes)، [SSH](https://docs.railway.com/cli/ssh).
+
+## اختبار استعادة أُسس المسار
+
+في خدمة `systm-usus`، تحقّق أولًا من أن `EHKAM_DB_PATH` يشير إلى `/data/usus_almassar.sqlite3` وأن المعرّف يعود لقاعدة أُسس المسار. خذ نسخة SQLite متسقة بأداة `production_db.py backup` كما في الخطوات أعلاه، مستخدمًا `"$EHKAM_DB_PATH"` و`"$EHKAM_DB_ID"` واسم ملف جديد يتضمن التاريخ والوقت. انقل النسخة عبر قناة مصرح بها إلى مساحة استعادة خاصة منفصلة عن الإنتاج.
+
+في بيئة الاستعادة، شغّل `restore-copy` إلى ملف جديد. تحقّق من سلامة القاعدة والمعرّف وعدد السجلات، ثم افتح نسخة معزولة من التطبيق وسجّل الدخول بحساب مصرح له. تحقّق من ظهور شركة وموظف وطلب معروف، ومن إمكانية تنزيل مرفق معروف وفتحه. سجّل وقت النسخة والنتيجة. اختبار `test_production_db` ينفّذ هذا المسار ببيانات مصطنعة ويتحقق من محتوى المرفق قبل وبعد الاستعادة ومن بقاء ملف المصدر كما هو.

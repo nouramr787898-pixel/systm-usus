@@ -80,10 +80,17 @@ def save_insurance(c, eid, data, core):
         end_date=excluded.end_date,family=excluded.family''',(eid,start,end,json.dumps(family,ensure_ascii=False)))
 
 
-def task_blocked(c, eid, day):
-    counts = c.execute("SELECT COUNT(*),COUNT(CASE WHEN status='approved' THEN 1 END) FROM work_tasks WHERE employee_id=? AND day=?",(eid,day)).fetchone()
-    return counts[0] == 0 or counts[0] != counts[1]
+def checkout_tasks(c, eid, day):
+    total, approved = c.execute("""SELECT COUNT(*), COUNT(CASE WHEN status='approved' THEN 1 END)
+        FROM work_tasks WHERE employee_id=? AND day=?""",(eid,day)).fetchone()
+    reason = 'no_tasks' if not total else 'pending_tasks' if total != approved else None
+    return {'reason':reason,'total':total,'remaining':total-approved}
 
+
+CHECKOUT_TASK_MESSAGES = {
+    'no_tasks':'ما فيه مهام مسجلة اليوم. تواصل مع مشرفك لتعيين مهمة.',
+    'pending_tasks':'ما تقدر تسجل الانصراف لين تعتمد كل مهام اليوم.'
+}
 
 def send_notice(c, recipients, message, core):
     c.executemany('INSERT INTO notifications(user_id,message,created_at) VALUES(?,?,?)',
@@ -106,7 +113,9 @@ def attendance_state(c, e, core):
         for kind, time, label in [('check_in',e['work_start'],'سجّل حضورك'),('check_out',e['work_end'],'سجّل انصرافك')]:
             if kind in pending and time and stamp >= time:
                 alerts.append(label)
-    return {'day':day,'pending':pending,'alerts':alerts,'checkout_blocked':task_blocked(c,e['id'],day)}
+    tasks = checkout_tasks(c,e['id'],day)
+    return {'day':day,'pending':pending,'alerts':alerts,'checkout_blocked':bool(tasks['reason']),
+            'checkout_tasks':tasks}
 
 
 def reminder_pass(c, core, current):
@@ -231,6 +240,12 @@ def handle(h,c,u,path,method,core):
             else:
                 core.fail('لا يمكن تنفيذ هذا الإجراء على المهمة',403)
             c.execute('UPDATE work_tasks SET status=?,note=? WHERE id=?',(action,note,row['id']))
+            if action=='approved' and row['day']==core.TODAY().isoformat() and not checkout_tasks(c,eid,row['day'])['reason']:
+                checked_out = c.execute('SELECT 1 FROM attendance WHERE employee_id=? AND day=? AND check_out IS NOT NULL',
+                                       (eid,row['day'])).fetchone()
+                if not checked_out:
+                    send_notice(c,[r[0] for r in c.execute('SELECT id FROM users WHERE employee_id=?',(eid,))],
+                                'اعتمدت كل مهام اليوم. تقدر تسجل الانصراف الآن.',core)
         core.record(c,u,'task_'+action,'employee',eid)
         c.commit()
     h.write([dict(row) for row in c.execute('SELECT * FROM work_tasks WHERE employee_id=? ORDER BY day DESC,id DESC',(eid,))])

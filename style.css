@@ -363,3 +363,17 @@ html[dir="ltr"] .assistant-prompt-arrow { transform: scaleX(-1); }
   .assistant-composer { grid-template-columns: 1fr; }
   .assistant-composer button { justify-self: end; }
 }
+
+.dashboard-action-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dashboard-action-columns section { padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+.dashboard-action-columns h4 { margin-bottom: 8px; }
+.dashboard-action-list { padding: 0; margin: 0; list-style: none; }
+.dashboard-action-list li { padding-block: 8px; overflow-wrap: anywhere; }
+.dashboard-action-list li + li { border-top: 1px solid var(--border); }
+.dashboard-action-list small { display: block; color: var(--muted); margin-top: 3px; }
+.dashboard-action-list button { text-align: start; }
+.checkout-task-status { width: 100%; border-inline-start: 3px solid #b7985d; padding: 8px 12px; background: #faf5eb; border-radius: 7px; }
+.checkout-task-status button { margin-top: 6px; }
+#assistantSources:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#assistantSources a { display: inline-block; text-decoration: none; overflow-wrap: anywhere; }
+@media (max-width: 620px) { .dashboard-action-columns { grid-template-columns: 1fr; } }
