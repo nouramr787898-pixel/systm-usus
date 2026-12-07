@@ -445,8 +445,12 @@ class Handler(BaseHTTPRequestHandler):
   if method=='GET' and path=='/style.css':return self.write((BASE/'style.css').read_bytes(),ctype='text/css')
   if method=='GET' and path=='/i18n.js':return self.write((BASE/'i18n.js').read_bytes(),ctype='text/javascript')
   if method=='GET' and path in ('/hr-ui.js','/workforce-ui.js'):return self.write((BASE/path[1:]).read_bytes(),ctype='text/javascript')
+  if method=='GET' and path=='/manifest.webmanifest':
+   return self.write((BASE/'manifest.webmanifest').read_bytes(),ctype='application/manifest+json')
+  if method=='GET' and path=='/sign-in.js':
+   return self.write((BASE/'sign-in.js').read_bytes(),ctype='text/javascript')
   if method=='GET' and path=='/app.js':return self.write((BASE/'app.js').read_bytes(),ctype='text/javascript')
-  if method=='GET' and path in ('/ehkam-logo-transparent.png','/favicon.ico','/favicon.png','/apple-touch-icon.png','/ehkam-icon.png','/ehkam-logo-full.png'):
+  if method=='GET' and path in ('/ehkam-logo-transparent.png','/favicon.ico','/favicon.png','/apple-touch-icon.png','/usus-icon-192.png','/usus-icon-512.png','/ehkam-icon.png','/ehkam-logo-full.png'):
    return self.write((BASE/path.lstrip('/')).read_bytes(),ctype='image/x-icon' if path.endswith('.ico') else 'image/png')
   c=conn()
   try:

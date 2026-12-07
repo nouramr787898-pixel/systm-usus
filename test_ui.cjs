@@ -36,12 +36,12 @@ const assert=require('node:assert/strict');
  await nav('attendance');await page.locator('#geoPunch').click();await page.waitForFunction(()=>document.querySelector('#attendanceRows').textContent.includes('gps_geofence'));
  // Checkout must fail when the new location is outside the geofence.
  await context.setGeolocation({latitude:0,longitude:0,accuracy:10});await page.locator('#geoPunch').click();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('خارج نطاق'));assert(await page.locator('#geoPunch').isEnabled());
- await page.locator('#logout').click();await login('manager','Manager@123');
+ await page.locator('#logout').click();await page.locator('#confirmLogout').click();await login('manager','Manager@123');
  assert(!(await page.locator('#main table').innerText()).includes('تواصل مع الموارد البشرية'));
  await page.locator('#main button',{hasText:'التفاصيل'}).first().click();
  page.once('dialog',d=>d.accept('مستند غير مكتمل'));await page.locator('[data-status=rejected]').click();await page.locator('#modal').waitFor({state:'hidden'});
  await page.locator('#main button',{hasText:'التفاصيل'}).first().click();assert((await page.locator('#modal').innerText()).includes('manager'));assert((await page.locator('#modal').innerText()).includes('مستند غير مكتمل'));await page.locator('#closeModal').click();
- await page.locator('#logout').click();await login('admin','Admin@123');await nav('employees');await page.locator('#addEmployee').click();assert.equal(await page.locator('[name=employee_no]').count(),0);assert.equal(await page.locator('[name=contract_start]').getAttribute('type'),'text');await page.locator('#closeModal').click();
+ await page.locator('#logout').click();await page.locator('#confirmLogout').click();await login('admin','Admin@123');await nav('employees');await page.locator('#addEmployee').click();assert.equal(await page.locator('[name=employee_no]').count(),0);assert.equal(await page.locator('[name=contract_start]').getAttribute('type'),'text');await page.locator('#closeModal').click();
  await page.locator('#main button',{hasText:'عرض الملف'}).first().click();await page.locator('#editEmployee').click();await page.locator('.workweek').waitFor();assert((await page.locator('.workweek').innerText()).includes('الأحد'));await page.locator('#closeModal').click();
  assert.deepEqual(errors,[]);
  console.log('PASS: browser profile, Arabic weekdays, date entry, conditional advance fields, attachment upload/download link, HR section/privacy, geofence, decisions and employee form');

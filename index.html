@@ -1,25 +1,19 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اُسس المسار – Usus Almassar | بوابة الموارد البشرية</title><link rel="icon" type="image/png" href="./favicon.png"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><meta name="theme-color" content="#651429"><link rel="stylesheet" href="./style.css"></head><body>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اُسس المسار – Usus Almassar | بوابة الموارد البشرية</title><link rel="icon" type="image/png" href="./favicon.png"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="أُسس المسار"><meta name="theme-color" content="#651429"><link rel="stylesheet" href="./style.css"></head><body>
 <div id="toast" aria-live="polite"></div>
 <div id="login" class="login-bg">
 <div id="brandIntro" class="brand-intro" aria-hidden="true" hidden>
   <svg viewBox="0 0 540 292" focusable="false" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <path id="ususRoute" pathLength="1" d="M31 18 V94 C31 120 50 139 75 139 H205 C220 139 232 127 232 112 S220 85 205 85 H184 C169 85 158 73 158 58 S169 31 184 31 H258 Q275 31 275 54 V94 C275 120 294 139 319 139 H449 C464 139 477 127 477 112 S464 85 449 85 H431 C415 85 402 73 402 58 S415 31 431 31 H459"/>
-      <linearGradient id="ususRouteColor" gradientUnits="userSpaceOnUse" x1="262" y1="0" x2="366" y2="0">
-        <stop offset="0" stop-color="#651429"/>
-        <stop offset="0" stop-color="#d7b97c"/>
-        <stop offset="1" stop-color="#af884b"/>
-        <stop offset="1" stop-color="#651429"/>
-      </linearGradient>
     </defs>
     <g transform="translate(24 42)">
       <use class="intro-track" href="#ususRoute"/>
-      <use class="intro-line" href="#ususRoute" stroke="url(#ususRouteColor)"/>
+      <use class="intro-line" href="#ususRoute" stroke="#651429"/>
       <path class="intro-line intro-upright intro-upright-first" pathLength="1" d="M75 139 C97 139 114 120 114 94 V18" stroke="#651429"/>
-      <path class="intro-line intro-upright intro-upright-gold" pathLength="1" d="M319 139 C341 139 359 120 359 94 V18" stroke="url(#ususRouteColor)"/>
+      <path class="intro-line intro-upright intro-upright-second" pathLength="1" d="M319 139 C341 139 359 120 359 94 V18" stroke="#651429"/>
       <rect class="intro-destination" x="466" y="18" width="25" height="26" rx="2" fill="#b7985d"/>
       <g class="intro-traveler">
-        <animateMotion id="introWalk" dur="2.55s" begin="indefinite" fill="freeze">
+        <animateMotion id="introWalk" dur="4.1s" begin="indefinite" fill="freeze">
           <mpath href="#ususRoute"/>
         </animateMotion>
         <g transform="translate(0 -7)" stroke-linecap="round" stroke-linejoin="round">
@@ -67,7 +61,7 @@
     clearTimeout(fallback);
     intro.remove();
   };
-  const fallback = setTimeout(dismiss, 4100);
+  const fallback = setTimeout(dismiss, 6500);
   for (const event of ['pointerdown', 'keydown', 'focusin']) {
     document.addEventListener(event, dismiss, { capture: true, signal: listeners.signal });
   }
@@ -78,6 +72,10 @@
   motion.beginElement();
 })();
 </script>
+<div class="install-actions">
+  <button type="button" class="ghost" data-install-platform="ios">ثبّت التطبيق للآيفون</button>
+  <button type="button" class="ghost" data-install-platform="android">ثبّت التطبيق للأندرويد</button>
+</div>
 <div class="login-layout"><section class="login-identity" aria-label="اُسس المسار – Usus Almassar"><img class="login-logo" src="./ehkam-logo-full.png" alt="اُسس المسار – Usus Almassar"></section>
 <form id="loginForm" class="login-card">
 <h1>بوابة الموارد البشرية</h1><p>اختر نوع حسابك وسجّل الدخول</p>
@@ -87,11 +85,20 @@
 <label class="role-option"><input type="radio" name="account_role" value="employee"><span>الموظف</span></label>
 </div>
 <label>اسم المستخدم<input name="username" required autocomplete="username" placeholder="اسم المستخدم"></label>
-<label>كلمة المرور<input name="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور"></label>
+<label for="loginPassword">كلمة المرور</label>
+<div class="login-password">
+  <input id="loginPassword" name="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور">
+  <button id="toggleLoginPassword" type="button" class="ghost" aria-controls="loginPassword" aria-label="إظهار كلمة المرور" aria-pressed="false">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>
+      <path class="eye-slash" d="M4 4l16 16"/>
+    </svg>
+  </button>
+</div>
 <button class="primary" type="submit">تسجيل الدخول</button>
 <div class="login-recovery"><button type="button" id="forgotPassword" class="ghost" hidden>هل نسيت كلمة المرور؟</button></div>
 
 </form></div></div>
-<div id="shell" class="hidden"><button id="navBackdrop" class="nav-backdrop" aria-label="إغلاق القائمة" hidden></button><aside class="sidebar" id="appSidebar"><div class="brand"><img class="brand-icon-img" src="./ehkam-icon.png" alt=""><div><strong>اُسس المسار</strong><small>Usus Almassar</small></div></div><div id="roleTag" class="role-tag"></div><nav id="nav"></nav><div class="aside-footer"><button id="switchLang" class="ghost">English / العربية</button><button id="logout" class="ghost">تسجيل الخروج ↗</button></div></aside><div class="workspace"><header class="topbar"><button id="mobileMenu" class="ghost" aria-controls="appSidebar" aria-expanded="false" aria-label="فتح القائمة">☰</button><div><h2 id="pageTitle">لوحة التحكم</h2><p id="subtitle">إدارة الموارد البشرية من مكان واحد</p></div><div class="user-pill"><span class="avatar">●</span><strong id="username"></strong></div></header><p id="punchReminder" class="punch-overdue" role="status" hidden></p><main id="main"></main><footer>اُسس المسار · Usus Almassar</footer></div></div>
+<div id="shell" class="hidden"><button id="navBackdrop" class="nav-backdrop" aria-label="إغلاق القائمة" hidden></button><aside class="sidebar" id="appSidebar"><div class="brand"><img class="brand-icon-img" src="./ehkam-icon.png" alt=""><div><strong>اُسس المسار</strong><small>Usus Almassar</small></div></div><div id="roleTag" class="role-tag"></div><nav id="nav"></nav><div class="aside-footer"><button id="switchLang" class="ghost">English / العربية</button></div></aside><div class="workspace"><header class="topbar"><button id="mobileMenu" class="ghost" aria-controls="appSidebar" aria-expanded="false" aria-label="فتح القائمة">☰</button><div><h2 id="pageTitle">لوحة التحكم</h2><p id="subtitle">إدارة الموارد البشرية من مكان واحد</p></div><div class="user-pill"><span class="avatar">●</span><strong id="username"></strong></div><button id="logout" type="button" class="ghost">تسجيل الخروج</button></header><p id="punchReminder" class="punch-overdue" role="status" hidden></p><main id="main"></main><footer>اُسس المسار · Usus Almassar</footer></div></div>
 <dialog id="modal"><div class="modalhead"><h3 id="modalTitle"></h3><button id="closeModal" class="ghost">✕</button></div><div id="modalBody"></div></dialog>
-<script src="./app.js"></script><script src="./hr-ui.js"></script><script src="./workforce-ui.js"></script><script src="./i18n.js"></script></body></html>
+<script src="./app.js"></script><script src="./hr-ui.js"></script><script src="./workforce-ui.js"></script><script src="./i18n.js"></script><script src="./sign-in.js"></script></body></html>

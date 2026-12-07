@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "أُسس المسار – Usus Almassar",
+  "short_name": "أُسس المسار",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#651429",
+  "background_color": "#faf5eb",
+  "icons": [
+    { "src": "/usus-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/usus-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
