@@ -1,4 +1,4 @@
-"""EHKAM HR Portal - local functional prototype. Run: python server.py"""
+"""Usus Almassar - local functional prototype. Run: python server.py"""
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import hr, sys, calendar, gps_location, portal_features, workforce
@@ -218,14 +218,14 @@ def resend_send_reset(destination,code):
  sender=os.environ.get('RESEND_FROM_EMAIL','').strip()
  if not key.startswith('re_') or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',sender):
   raise RuntimeError('RESEND_NOT_CONFIGURED')
- subject='رمز استعادة كلمة المرور — إحكام الأعمال'
+ subject='رمز استعادة كلمة المرور — اُسس المسار'
  content=('رمز استعادة كلمة المرور الخاص بحسابك هو: '+code+'\n'
           'هذا الرمز صالح لمدة 10 دقائق. لا تشاركه مع أي شخص.\n'
           'إذا لم تطلب استعادة كلمة المرور، تجاهل هذه الرسالة.')
- payload={'from':'إحكام الأعمال <'+sender+'>','to':[destination], 'subject':subject, 'text':content}
+ payload={'from':'اُسس المسار <'+sender+'>','to':[destination], 'subject':subject, 'text':content}
  req=urllib.request.Request('https://api.resend.com/emails',data=json.dumps(payload,ensure_ascii=False).encode('utf-8'),
      headers={'Authorization':'Bearer '+key,'Content-Type':'application/json','Accept':'application/json',
-              'User-Agent':'EHKAM-HR-Portal/1.0'},method='POST')
+              'User-Agent':'Usus-Almassar-HR-Portal/1.0'},method='POST')
  try:
   with urllib.request.urlopen(req,timeout=20) as response:
    result=json.load(response)
@@ -271,7 +271,7 @@ def authevo_request(endpoint,payload):
  req=urllib.request.Request('https://api.authevo.dev'+endpoint,
   data=json.dumps(payload).encode('utf-8'),method='POST',
   headers={'Authorization':'Bearer '+key,'Content-Type':'application/json',
-           'Accept':'application/json','User-Agent':'EHKAM-HR-Portal/1.0'})
+           'Accept':'application/json','User-Agent':'Usus-Almassar-HR-Portal/1.0'})
  try:
   with urllib.request.urlopen(req,timeout=20) as resp:return json.load(resp)
  except urllib.error.HTTPError as error:
@@ -446,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
   if method=='GET' and path=='/i18n.js':return self.write((BASE/'i18n.js').read_bytes(),ctype='text/javascript')
   if method=='GET' and path in ('/hr-ui.js','/workforce-ui.js'):return self.write((BASE/path[1:]).read_bytes(),ctype='text/javascript')
   if method=='GET' and path=='/app.js':return self.write((BASE/'app.js').read_bytes(),ctype='text/javascript')
-  if method=='GET' and path in ('/ehkam-logo-transparent.png','/favicon.ico','/favicon.png','/ehkam-icon.png','/ehkam-logo-full.png'):
+  if method=='GET' and path in ('/ehkam-logo-transparent.png','/favicon.ico','/favicon.png','/apple-touch-icon.png','/ehkam-icon.png','/ehkam-logo-full.png'):
    return self.write((BASE/path.lstrip('/')).read_bytes(),ctype='image/x-icon' if path.endswith('.ico') else 'image/png')
   c=conn()
   try:

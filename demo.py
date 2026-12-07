@@ -62,7 +62,7 @@ def prepare_demo(directory):
         c.execute("INSERT INTO demo_environment VALUES(1,'ehkam-isolated-demo-v1')")
         # Only the newly created, isolated demo database is populated here.
         c.execute('DELETE FROM users')
-        c.execute("UPDATE companies SET name='شركة إحكام التجريبية',name_en='EHKAM Demo',city='موقع اختباري',contract_end=?", (end.isoformat(),))
+        c.execute("UPDATE companies SET name='اُسس المسار التجريبية',name_en='Usus Almassar Demo',city='موقع اختباري',contract_end=?", (end.isoformat(),))
         c.execute('UPDATE employees SET contract_start=?,hire_date=?,contract_end=?,carryover=30', (start.isoformat(),start.isoformat(),end.isoformat()))
         c.execute("UPDATE employees SET name='سارة — موظفة تجريبية',name_en='Sara Demo' WHERE id=2")
         c.execute("UPDATE employees SET name='أحمد — مشرف تجريبي',name_en='Ahmed Demo' WHERE id=1")
@@ -101,7 +101,7 @@ def sample_pdf():
                b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
                b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
                b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
-    stream=b'BT /F1 16 Tf 30 100 Td (EHKAM DEMO ATTACHMENT) Tj ET'
+    stream=b'BT /F1 16 Tf 30 100 Td (USUS ALMASSAR DEMO ATTACHMENT) Tj ET'
     objects.append(b'<< /Length '+str(len(stream)).encode()+b' >>\nstream\n'+stream+b'\nendstream')
     data=b'%PDF-1.4\n';offsets=[0]
     for i, obj in enumerate(objects,1):

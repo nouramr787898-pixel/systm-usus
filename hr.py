@@ -175,8 +175,8 @@ def notify(c,r,core,message,actor=None):
             from urllib.parse import urlparse
             origin=os.environ.get('EHKAM_PUBLIC_URL','').rstrip('/')
             parsed=urlparse(origin)
-            link=origin+f"/#request-{r['id']}" if parsed.scheme=='https' and parsed.netloc and not parsed.username and not parsed.password else 'يرجى الدخول إلى موقع إحكام المسار لعرض الطلب.'
-            body=(f"موظفنا العزيز،\nنفيدكم بأن طلبكم رقم ({r['id']}) الخاص بطلب ({kinds.get(r['type'],r['type'])}) بالرقم الوظيفي ({employee['employee_no']}) حالته: {status}.\nلمزيد من التفاصيل يرجى زيارة موقع إحكام المسار عبر الرابط\n{link}\nإحكام المسار، نسعد بخدمتكم" if employee_user else message)
+            link=origin+f"/#request-{r['id']}" if parsed.scheme=='https' and parsed.netloc and not parsed.username and not parsed.password else 'يرجى الدخول إلى موقع اُسس المسار لعرض الطلب.'
+            body=(f"موظفنا العزيز،\nنفيدكم بأن طلبكم رقم ({r['id']}) الخاص بطلب ({kinds.get(r['type'],r['type'])}) بالرقم الوظيفي ({employee['employee_no']}) حالته: {status}.\nلمزيد من التفاصيل يرجى زيارة موقع اُسس المسار عبر الرابط\n{link}\nاُسس المسار، نسعد بخدمتكم" if employee_user else message)
             c.execute('INSERT INTO email_outbox(user_id,request_id,destination,subject,body,created_at) VALUES(?,?,?,?,?,?)',(uid,r['id'],contact[0],message+f" EH-{r['id']:06d}",body,core.now()))
 
 
@@ -385,11 +385,11 @@ def handle(h,c,u,path,method,core):
         if u['role']=='employee':core.fail('التقارير للمسؤولين فقط',403)
         rows=report_rows(c,u,qs,core);fmt=qs.get('format',['json'])[0]
         if fmt=='json':return respond(rows)
-        if fmt=='xlsx':h.write(xlsx(rows),ctype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':'attachment; filename="ehkam-report.xlsx"'});return True
+        if fmt=='xlsx':h.write(xlsx(rows),ctype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':'attachment; filename="usus-almassar-report.xlsx"'});return True
         if fmt=='csv':
             out=io.StringIO();w=csv.writer(out);w.writerow(list(rows[0]) if rows else ['لا توجد بيانات'])
             for row in rows:w.writerow([safe_cell(v) for v in row.values()])
-            h.write('\ufeff'+out.getvalue(),ctype='text/csv',headers={'Content-Disposition':'attachment; filename="ehkam-report.csv"'});return True
+            h.write('\ufeff'+out.getvalue(),ctype='text/csv',headers={'Content-Disposition':'attachment; filename="usus-almassar-report.csv"'});return True
         core.fail('صيغة غير صالحة')
     return False
 
@@ -464,7 +464,7 @@ def xlsx(rows):
     with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
         z.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')
         z.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
-        z.writestr('xl/workbook.xml','<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="EHKAM" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr('xl/workbook.xml','<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Usus Almassar" sheetId="1" r:id="rId1"/></sheets></workbook>')
         z.writestr('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
         z.writestr('xl/worksheets/sheet1.xml',''.join(sheet))
     return output.getvalue()

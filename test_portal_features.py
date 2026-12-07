@@ -105,7 +105,7 @@ class PortalFeatureTests(unittest.TestCase):
         self.assertEqual(guest(endpoint,body)[0],400)
         body['consent']=True;self.assertEqual(guest(endpoint,body)[0],201)
         rows=self.admin(f"vacancies/{job['id']}/applications")[1];self.assertEqual(len(rows),1)
-        self.assertIn('إحكام المسار',rows[0]['consent_text'])
+        self.assertIn('اُسس المسار',rows[0]['consent_text'])
         aid=rows[0]['id'];self.assertEqual(self.employee(f'applications/{aid}/cv')[0],403)
         self.assertTrue(self.admin(f'applications/{aid}/cv',binary=True)[1].startswith(b'%PDF-'))
         with patch.object(server,'TODAY',return_value=server.datetime.date(2027,2,2)):
@@ -120,7 +120,7 @@ class PortalFeatureTests(unittest.TestCase):
             self.assertIn('قيد المراجعة',body);self.assertIn(f'/#request-{rid}',body);self.assertIn('EH-0002',body)
             with patch.dict(server.os.environ,{'RESEND_API_KEY':'test','RESEND_FROM_EMAIL':'test@example.test'}),patch.object(notification_worker,'send_email') as send:
                 self.assertEqual(notification_worker.deliver(c,True)['sent'],1)
-                self.assertIn('إحكام المسار',send.call_args.args[2]);self.assertEqual(notification_worker.deliver(c,True)['sent'],0)
+                self.assertIn('اُسس المسار',send.call_args.args[2]);self.assertEqual(notification_worker.deliver(c,True)['sent'],0)
             with patch.dict(server.os.environ,{'WHATSAPP_ACCESS_TOKEN':'test','WHATSAPP_PHONE_NUMBER_ID':'123','WHATSAPP_TEMPLATE_NAME':'request_status','EHKAM_PUBLIC_URL':'https://systemehkam.online'}),patch.object(notification_worker,'send_whatsapp') as send:
                 self.assertEqual(notification_worker.deliver_whatsapp(c,True)['sent'],1)
                 self.assertEqual(send.call_args.args[1][3],'قيد المراجعة');self.assertEqual(notification_worker.deliver_whatsapp(c,True)['sent'],0)

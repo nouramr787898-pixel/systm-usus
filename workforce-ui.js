@@ -26,7 +26,7 @@ function familyFields(relative = {}) {
 function insuranceFields(insurance = {}) {
     return `<section class="full insurance-fields">
         <label><input type="checkbox" name="insurance_enabled" ${insurance.start_date ? 'checked' : ''}>
-            تأمين إحكام المسار الصحي (اختياري)</label>
+            تأمين اُسس المسار الصحي (اختياري)</label>
         <fieldset data-insurance-fields>
             ${field('insurance_start', 'بداية وثيقة التأمين', 'date', insurance.start_date, 'required', false)}
             ${field('insurance_end', 'نهاية وثيقة التأمين', 'date', insurance.end_date, 'required', false)}
@@ -227,7 +227,7 @@ document.addEventListener('visibilitychange', refreshLiveWorkspace);
 
 Object.assign(uiEnglish, {
     'سنة التخرج':'Graduation year',
-    'تأمين إحكام المسار الصحي (اختياري)':'Ehkam Al Masar health insurance (optional)',
+    'تأمين اُسس المسار الصحي (اختياري)':'Usus Almassar health insurance (optional)',
     'التأمين الصحي (اختياري)':'Health insurance (optional)',
     'بداية وثيقة التأمين':'Policy start date',
     'نهاية وثيقة التأمين':'Policy end date',
