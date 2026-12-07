@@ -2,7 +2,7 @@
 <div id="toast" aria-live="polite"></div>
 <div id="login" class="login-bg">
 <div id="brandIntro" class="brand-intro" aria-hidden="true" hidden>
-  <svg viewBox="0 0 540 292" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox="0 0 540 240" focusable="false" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <path id="ususRoute" pathLength="1" d="M31 18 V94 C31 120 50 139 75 139 H205 C220 139 232 127 232 112 S220 85 205 85 H184 C169 85 158 73 158 58 S169 31 184 31 H258 Q275 31 275 54 V94 C275 120 294 139 319 139 H449 C464 139 477 127 477 112 S464 85 449 85 H431 C415 85 402 73 402 58 S415 31 431 31 H459"/>
     </defs>
@@ -17,23 +17,26 @@
           <mpath href="#ususRoute"/>
         </animateMotion>
         <g transform="translate(0 -7)" stroke-linecap="round" stroke-linejoin="round">
-          <g stroke="#faf5eb" stroke-width="8" fill="none">
-            <path d="M0-27 V-10 M-7 0 L0-11 7 0 M0-23 L10-18"/>
-            <circle cy="-35" r="5" fill="#faf5eb"/>
+          <g class="intro-step intro-step-left">
+            <path d="M0-11 L-7 0" fill="none" stroke="#faf5eb" stroke-width="8"/>
+            <path d="M0-11 L-7 0" fill="none" stroke="#651429" stroke-width="4"/>
           </g>
-          <g stroke="#651429" stroke-width="4" fill="none">
-            <path class="intro-step intro-step-left" d="M0-11 L-7 0"/>
-            <path class="intro-step intro-step-right" d="M0-11 L7 0"/>
-            <path d="M0-27 V-10 M0-23 L10-18"/>
-            <circle cy="-35" r="5" fill="#651429" stroke="none"/>
-            <rect x="7" y="-18" width="9" height="7" rx="1.5" fill="#b7985d" stroke="#faf5eb" stroke-width="1.5"/>
+          <g class="intro-step intro-step-right">
+            <path d="M0-11 L7 0" fill="none" stroke="#faf5eb" stroke-width="8"/>
+            <path d="M0-11 L7 0" fill="none" stroke="#651429" stroke-width="4"/>
           </g>
+          <path d="M-9-13 V-22 Q-9-28 0-28 Q9-28 9-22 V-13Z" fill="#651429" stroke="#faf5eb" stroke-width="2"/>
+          <path d="M-4-27 L0-19 4-27Z" fill="#fff8ee"/>
+          <g class="intro-face">
+            <rect x="-10" y="-48" width="20" height="22" rx="8" fill="#eec09b" stroke="#faf5eb" stroke-width="2.5"/>
+            <path d="M-10-37 V-42 Q-10-50-2-50 H3 Q10-50 10-43 V-38 Q6-38 4-44 Q-2-38-10-37Z" fill="#32131b"/>
+            <path d="M-3.5-36h.3 M3.2-36h.3 M-2-31 Q0-29.5 2-31" fill="none" stroke="#32131b" stroke-width="1.5"/>
+          </g>
+          <rect x="4" y="-21" width="15" height="10" rx="2.5" fill="#b7985d" stroke="#faf5eb" stroke-width="1.4"/>
+          <text x="11.5" y="-14" text-anchor="middle" direction="ltr" font-family="Arial, sans-serif" font-size="6.5" font-weight="700" fill="#32131b">HR</text>
         </g>
       </g>
     </g>
-    <svg class="intro-wordmark" x="112" y="215" width="316" height="70" viewBox="551 0 649 180">
-      <image href="./ehkam-logo-full.png" width="1200" height="180"/>
-    </svg>
   </svg>
 </div>
 <script>
@@ -73,12 +76,12 @@
 })();
 </script>
 <div class="install-actions">
-  <button type="button" class="ghost" data-install-platform="ios">ثبّت التطبيق للآيفون</button>
-  <button type="button" class="ghost" data-install-platform="android">ثبّت التطبيق للأندرويد</button>
+  <button type="button" class="ghost" data-install-platform="ios">ثبّت التطبيق على الآيفون</button>
+  <button type="button" class="ghost" data-install-platform="android">ثبّت التطبيق على الأندرويد</button>
 </div>
 <div class="login-layout"><section class="login-identity" aria-label="اُسس المسار – Usus Almassar"><img class="login-logo" src="./ehkam-logo-full.png" alt="اُسس المسار – Usus Almassar"></section>
 <form id="loginForm" class="login-card">
-<h1>بوابة الموارد البشرية</h1><p>اختر نوع حسابك وسجّل الدخول</p>
+<h1>بوابة الموارد البشرية</h1><p>حدّد نوع حسابك وسجّل دخولك</p>
 <div class="role-choices" role="group" aria-label="نوع الحساب">
 <label class="role-option"><input type="radio" name="account_role" value="admin" checked><span>المدير</span></label>
 <label class="role-option"><input type="radio" name="account_role" value="manager"><span>المشرف</span></label>
@@ -96,7 +99,7 @@
   </button>
 </div>
 <button class="primary" type="submit">تسجيل الدخول</button>
-<div class="login-recovery"><button type="button" id="forgotPassword" class="ghost" hidden>هل نسيت كلمة المرور؟</button></div>
+<div class="login-recovery"><button type="button" id="forgotPassword" class="ghost" hidden>نسيت كلمة المرور؟</button></div>
 
 </form></div></div>
 <div id="shell" class="hidden"><button id="navBackdrop" class="nav-backdrop" aria-label="إغلاق القائمة" hidden></button><aside class="sidebar" id="appSidebar"><div class="brand"><img class="brand-icon-img" src="./ehkam-icon.png" alt=""><div><strong>اُسس المسار</strong><small>Usus Almassar</small></div></div><div id="roleTag" class="role-tag"></div><nav id="nav"></nav><div class="aside-footer"><button id="switchLang" class="ghost">English / العربية</button></div></aside><div class="workspace"><header class="topbar"><button id="mobileMenu" class="ghost" aria-controls="appSidebar" aria-expanded="false" aria-label="فتح القائمة">☰</button><div><h2 id="pageTitle">لوحة التحكم</h2><p id="subtitle">إدارة الموارد البشرية من مكان واحد</p></div><div class="user-pill"><span class="avatar">●</span><strong id="username"></strong></div><button id="logout" type="button" class="ghost">تسجيل الخروج</button></header><p id="punchReminder" class="punch-overdue" role="status" hidden></p><main id="main"></main><footer>اُسس المسار · Usus Almassar</footer></div></div>

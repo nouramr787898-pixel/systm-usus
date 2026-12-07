@@ -211,7 +211,6 @@
 .intro-upright-first { animation-delay: .57s; }
 .intro-upright-second { animation-delay: 2.36s; }
 .intro-destination { animation: intro-appear .42s 4s both; }
-.intro-wordmark { animation: intro-appear .46s 4.2s both; mix-blend-mode: multiply; }
 .intro-traveler { animation: intro-traveler-fade .2s 4.08s forwards; }
 .intro-step { transform-origin: 0 -11px; animation: intro-step .34s ease-in-out infinite alternate; }
 .intro-step-right { animation-direction: alternate-reverse; }
