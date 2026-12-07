@@ -185,3 +185,44 @@
   }
   .login-identity .login-logo { max-width: 320px; }
 }
+
+/* The employee walks the same centerline that draws the opening mark. */
+.brand-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, #fff 15%, #faf5eb 70%, #eee0cf);
+  animation: intro-dismiss 3.65s ease-out both;
+}
+.brand-intro[hidden] { display: none; }
+.brand-intro > svg { display: block; width: min(680px, 100%); max-height: 80dvh; }
+.intro-line, .intro-track { fill: none; stroke-width: 26; }
+.intro-track { stroke: #e9dcd1; }
+.intro-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: intro-draw 2.55s linear forwards;
+}
+.intro-upright { animation-duration: .38s; }
+.intro-upright-first { animation-delay: .36s; }
+.intro-upright-gold { animation-delay: 1.47s; }
+.intro-destination { animation: intro-appear .32s 2.42s both; }
+.intro-wordmark { animation: intro-appear .42s 2.58s both; mix-blend-mode: multiply; }
+.intro-traveler { animation: intro-traveler-fade .2s 2.53s forwards; }
+.intro-step { transform-origin: 0 -11px; animation: intro-step .34s ease-in-out infinite alternate; }
+.intro-step-right { animation-direction: alternate-reverse; }
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }
+@keyframes intro-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-traveler-fade { to { opacity: 0; } }
+@keyframes intro-step { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+@keyframes intro-dismiss {
+  0%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-intro { display: none; }
+}

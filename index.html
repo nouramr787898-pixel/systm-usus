@@ -1,6 +1,83 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اُسس المسار – Usus Almassar | بوابة الموارد البشرية</title><link rel="icon" type="image/png" href="./favicon.png"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><meta name="theme-color" content="#651429"><link rel="stylesheet" href="./style.css"></head><body>
 <div id="toast" aria-live="polite"></div>
 <div id="login" class="login-bg">
+<div id="brandIntro" class="brand-intro" aria-hidden="true" hidden>
+  <svg viewBox="0 0 540 292" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="ususRoute" pathLength="1" d="M31 18 V94 C31 120 50 139 75 139 H205 C220 139 232 127 232 112 S220 85 205 85 H184 C169 85 158 73 158 58 S169 31 184 31 H258 Q275 31 275 54 V94 C275 120 294 139 319 139 H449 C464 139 477 127 477 112 S464 85 449 85 H431 C415 85 402 73 402 58 S415 31 431 31 H459"/>
+      <linearGradient id="ususRouteColor" gradientUnits="userSpaceOnUse" x1="262" y1="0" x2="366" y2="0">
+        <stop offset="0" stop-color="#651429"/>
+        <stop offset="0" stop-color="#d7b97c"/>
+        <stop offset="1" stop-color="#af884b"/>
+        <stop offset="1" stop-color="#651429"/>
+      </linearGradient>
+    </defs>
+    <g transform="translate(24 42)">
+      <use class="intro-track" href="#ususRoute"/>
+      <use class="intro-line" href="#ususRoute" stroke="url(#ususRouteColor)"/>
+      <path class="intro-line intro-upright intro-upright-first" pathLength="1" d="M75 139 C97 139 114 120 114 94 V18" stroke="#651429"/>
+      <path class="intro-line intro-upright intro-upright-gold" pathLength="1" d="M319 139 C341 139 359 120 359 94 V18" stroke="url(#ususRouteColor)"/>
+      <rect class="intro-destination" x="466" y="18" width="25" height="26" rx="2" fill="#b7985d"/>
+      <g class="intro-traveler">
+        <animateMotion id="introWalk" dur="2.55s" begin="indefinite" fill="freeze">
+          <mpath href="#ususRoute"/>
+        </animateMotion>
+        <g transform="translate(0 -7)" stroke-linecap="round" stroke-linejoin="round">
+          <g stroke="#faf5eb" stroke-width="8" fill="none">
+            <path d="M0-27 V-10 M-7 0 L0-11 7 0 M0-23 L10-18"/>
+            <circle cy="-35" r="5" fill="#faf5eb"/>
+          </g>
+          <g stroke="#651429" stroke-width="4" fill="none">
+            <path class="intro-step intro-step-left" d="M0-11 L-7 0"/>
+            <path class="intro-step intro-step-right" d="M0-11 L7 0"/>
+            <path d="M0-27 V-10 M0-23 L10-18"/>
+            <circle cy="-35" r="5" fill="#651429" stroke="none"/>
+            <rect x="7" y="-18" width="9" height="7" rx="1.5" fill="#b7985d" stroke="#faf5eb" stroke-width="1.5"/>
+          </g>
+        </g>
+      </g>
+    </g>
+    <svg class="intro-wordmark" x="112" y="215" width="316" height="70" viewBox="551 0 649 180">
+      <image href="./ehkam-logo-full.png" width="1200" height="180"/>
+    </svg>
+  </svg>
+</div>
+<script>
+(() => {
+  const intro = document.getElementById('brandIntro');
+  const motion = document.getElementById('introWalk');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !motion.beginElement) {
+    intro.remove();
+    return;
+  }
+
+  try {
+    if (sessionStorage.getItem('usus_intro_seen')) {
+      intro.remove();
+      return;
+    }
+    sessionStorage.setItem('usus_intro_seen', '1');
+  } catch {
+    // The introduction can still run if session storage is unavailable.
+  }
+
+  const listeners = new AbortController();
+  const dismiss = () => {
+    listeners.abort();
+    clearTimeout(fallback);
+    intro.remove();
+  };
+  const fallback = setTimeout(dismiss, 4100);
+  for (const event of ['pointerdown', 'keydown', 'focusin']) {
+    document.addEventListener(event, dismiss, { capture: true, signal: listeners.signal });
+  }
+  intro.addEventListener('animationend', event => {
+    if (event.target === intro) dismiss();
+  }, { signal: listeners.signal });
+  intro.hidden = false;
+  motion.beginElement();
+})();
+</script>
 <div class="login-layout"><section class="login-identity" aria-label="اُسس المسار – Usus Almassar"><img class="login-logo" src="./ehkam-logo-full.png" alt="اُسس المسار – Usus Almassar"></section>
 <form id="loginForm" class="login-card">
 <h1>بوابة الموارد البشرية</h1><p>اختر نوع حسابك وسجّل الدخول</p>
